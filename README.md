@@ -49,3 +49,5 @@ Suggested extras in the brief include in-app payments, real-time chat, maps/loca
 
 The starter uses only the module page provided in the conversation image. Review the general requirements pages before fixing any additional frontend, deployment, or documentation choices.
  and check our group projects
+
+Group: bugfarmers404
