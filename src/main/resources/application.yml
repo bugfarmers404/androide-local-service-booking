@@ -2,16 +2,12 @@ spring:
   application:
     name: local-service-booking
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/local_service_booking}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/local_service_booking}
     username: ${DATABASE_USERNAME:app_user}
     password: ${DATABASE_PASSWORD:local_dev_password}
-  jpa:
-    hibernate:
-      ddl-auto: update
-    open-in-view: false
-    properties:
-      hibernate:
-        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
   jackson:
     default-property-inclusion: non_null
 

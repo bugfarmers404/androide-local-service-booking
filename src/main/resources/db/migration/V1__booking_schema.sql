@@ -1,0 +1,26 @@
+CREATE TABLE app_users (
+  id BIGSERIAL PRIMARY KEY, name VARCHAR(120) NOT NULL, email VARCHAR(254) NOT NULL UNIQUE,
+  password_hash VARCHAR(100) NOT NULL, role VARCHAR(24) NOT NULL CHECK (role IN ('ADMIN','PROVIDER','CUSTOMER')),
+  active BOOLEAN NOT NULL DEFAULT TRUE, phone VARCHAR(40), created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE sessions (token VARCHAR(80) PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE categories (id BIGSERIAL PRIMARY KEY, name VARCHAR(80) NOT NULL UNIQUE, description VARCHAR(500) NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE provider_profiles (user_id BIGINT PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
+  description VARCHAR(1000) NOT NULL DEFAULT '', hourly_rate NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK(hourly_rate >= 0),
+  availability VARCHAR(500) NOT NULL DEFAULT '', contact VARCHAR(100));
+CREATE TABLE services (id BIGSERIAL PRIMARY KEY, provider_id BIGINT NOT NULL REFERENCES app_users(id), category_id BIGINT NOT NULL REFERENCES categories(id),
+  title VARCHAR(140) NOT NULL, description VARCHAR(1500) NOT NULL, price NUMERIC(10,2) NOT NULL CHECK(price >= 0), active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE bookings (id BIGSERIAL PRIMARY KEY, service_id BIGINT NOT NULL REFERENCES services(id), customer_id BIGINT NOT NULL REFERENCES app_users(id),
+  scheduled_at TIMESTAMPTZ NOT NULL, address VARCHAR(400) NOT NULL, notes VARCHAR(1000) NOT NULL DEFAULT '',
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACCEPTED','REJECTED','COMPLETED','CANCELLED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE booking_status_history (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  changed_by BIGINT NOT NULL REFERENCES app_users(id), status VARCHAR(20) NOT NULL, changed_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE reviews (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL UNIQUE REFERENCES bookings(id) ON DELETE CASCADE,
+  customer_id BIGINT NOT NULL REFERENCES app_users(id), provider_id BIGINT NOT NULL REFERENCES app_users(id), rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  comment VARCHAR(1000) NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX services_category_idx ON services(category_id, active);
+CREATE INDEX bookings_customer_idx ON bookings(customer_id, status, scheduled_at);
+CREATE INDEX bookings_scheduled_idx ON bookings(scheduled_at);

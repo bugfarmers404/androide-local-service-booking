@@ -12,6 +12,9 @@
 .env.*
 !.env.example
 application-local.yml
+android-app/local.properties
+android-app/.gradle/
+android-app/**/build/
 
 # OS
 .DS_Store
