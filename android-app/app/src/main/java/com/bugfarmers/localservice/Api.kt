@@ -23,9 +23,14 @@ interface BookingApiService {
     @POST("api/auth/login") suspend fun login(@Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @POST("api/auth/register") suspend fun register(@Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @POST("api/auth/logout") suspend fun logout(@Header("Authorization") auth: String): Map<String, Any>
-    @GET("api/me") suspend fun me(@Header("Authorization") auth: String): Map<String, Any>
-    @GET("api/categories") suspend fun categories(): List<Map<String, Any>>
-    @GET("api/services") suspend fun services(@Query("q") query: String? = null, @Query("categoryId") category: Long? = null): List<Map<String, Any>>
+    @GET("api/auth/me") suspend fun me(@Header("Authorization") auth: String): Map<String, Any>
+    @PUT("api/auth/me") suspend fun updateMe(@Header("Authorization") auth: String,@Body body:Map<String,@JvmSuppressWildcards Any>):Map<String,Any>
+    @GET("api/categories") suspend fun categories(@Header("Authorization") auth: String): List<Map<String, Any>>
+    @GET("api/admin/categories") suspend fun adminCategories(@Header("Authorization") auth: String): List<Map<String, Any>>
+    @GET("api/services") suspend fun services(@Header("Authorization") auth: String, @Query("q") query: String? = null, @Query("categoryId") category: Long? = null, @Query("page") page: Int = 0, @Query("size") size: Int = 20): List<Map<String, Any>>
+    @GET("api/providers") suspend fun providers(@Header("Authorization") auth: String, @Query("search") query: String? = null, @Query("categoryId") category: Long? = null, @Query("page") page: Int = 0, @Query("size") size: Int = 20, @Query("sort") sort: String = "rating"): Map<String, Any>
+    @GET("api/providers/{id}") suspend fun provider(@Header("Authorization") auth: String, @Path("id") id: Long): Map<String, Any>
+    @GET("api/providers/{id}/reviews") suspend fun providerReviews(@Header("Authorization") auth: String, @Path("id") id: Long, @Query("page") page: Int = 0, @Query("size") size: Int = 20): List<Map<String, Any>>
     @GET("api/services/{id}") suspend fun service(@Path("id") id: Long): Map<String, Any>
     @POST("api/provider/services") suspend fun addService(@Header("Authorization") auth: String, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @PUT("api/provider/services/{id}") suspend fun updateService(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
@@ -34,9 +39,12 @@ interface BookingApiService {
     @PUT("api/provider/profile") suspend fun updateProfile(@Header("Authorization") auth: String, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @POST("api/bookings") suspend fun book(@Header("Authorization") auth: String, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @GET("api/bookings") suspend fun bookings(@Header("Authorization") auth: String, @Query("status") status: String? = null, @Query("date") date: String? = null): List<Map<String, Any>>
+    @GET("api/bookings/{id}") suspend fun booking(@Header("Authorization") auth: String, @Path("id") id: Long): Map<String, Any>
     @PATCH("api/bookings/{id}/status") suspend fun changeBooking(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @POST("api/bookings/{id}/review") suspend fun review(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @GET("api/admin/dashboard") suspend fun dashboard(@Header("Authorization") auth: String): Map<String, Any>
+    @GET("api/provider/dashboard") suspend fun providerDashboard(@Header("Authorization") auth: String): Map<String, Any>
+    @GET("api/customer/dashboard") suspend fun customerDashboard(@Header("Authorization") auth: String): Map<String, Any>
     @GET("api/admin/users") suspend fun users(@Header("Authorization") auth: String): List<Map<String, Any>>
     @POST("api/admin/users") suspend fun addUser(@Header("Authorization") auth: String, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @PATCH("api/admin/users/{id}") suspend fun updateUser(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
@@ -47,20 +55,36 @@ interface BookingApiService {
 
 class ApiClient(private val context: Context) {
     private val gson = Gson()
+    private val cacheDao = CacheDatabase.get(context).cacheDao()
+    @Volatile private var accessToken: String? = null
     private val api = Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL)
-        .client(OkHttpClient.Builder().addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }).build())
+        .client(OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val original=chain.request()
+                val request=if(original.header("Authorization")==null) accessToken?.let { original.newBuilder().header("Authorization","Bearer $it").build() } ?: original else original
+                chain.proceed(request)
+            }
+            .apply { if(BuildConfig.DEBUG) addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }) }
+            .build())
         .addConverterFactory(GsonConverterFactory.create(gson)).build().create(BookingApiService::class.java)
 
     suspend fun session(): Session? {
-        val p = context.store.data.first(); val t = p[TOKEN] ?: return null; val u = p[USER] ?: return null
+        val p = context.store.data.first(); val t = p[TOKEN] ?: run { accessToken=null; return null }; val u = p[USER] ?: run { accessToken=null; return null }
         val type = object : TypeToken<Map<String, Any>>() {}.type
+        accessToken=t
         return Session(t, gson.fromJson(u, type))
     }
-    suspend fun saveSession(s: Session) { context.store.edit { it[TOKEN] = s.token; it[USER] = gson.toJson(s.user) } }
-    suspend fun clearSession() { context.store.edit { it.remove(TOKEN); it.remove(USER) } }
+    suspend fun saveSession(s: Session) { accessToken=s.token; context.store.edit { it[TOKEN] = s.token; it[USER] = gson.toJson(s.user) } }
+    suspend fun clearSession() { accessToken=null; context.store.edit { it.remove(TOKEN); it.remove(USER) }; cacheDao.clear() }
+    suspend fun saveCachedList(key:String,rows:List<Map<String,Any>>) { cacheDao.put(CachedPayload(key,gson.toJson(rows),System.currentTimeMillis())) }
+    suspend fun cachedList(key:String):List<Map<String,Any>>? {
+        val record=cacheDao.get(key)?:return null
+        val type=object:TypeToken<List<Map<String,Any>>>(){}.type
+        return gson.fromJson(record.payload,type)
+    }
     fun auth(s: Session) = "Bearer ${s.token}"
     suspend fun login(email: String, password: String) = api.login(mapOf("email" to email, "password" to password)).toSession()
-    suspend fun register(name: String, email: String, phone: String, password: String) = api.register(mapOf("name" to name, "email" to email, "phone" to phone, "password" to password)).toSession()
+    suspend fun register(name: String, username: String, email: String, phone: String, password: String, role: String) = api.register(mapOf("name" to name, "username" to username, "email" to email, "phone" to phone, "password" to password, "role" to role)).toSession()
     private fun Map<String, Any>.toSession(): Session {
         val u = this["user"] as Map<*, *>
         return Session(this["token"].toString(), u.entries.associate { it.key.toString() to (it.value ?: "") })
