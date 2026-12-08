@@ -98,10 +98,15 @@ public class BookingApi {
         ensureActiveService(sid); db.update("INSERT INTO bookings(service_id,customer_id,scheduled_at,address,notes) VALUES(:s,:c,:at,:a,:n)",new MapSqlParameterSource().addValue("s",sid).addValue("c",u.id).addValue("at",OffsetDateTime.parse(required(b,"scheduledAt",60))).addValue("a",required(b,"address",400)).addValue("n",str(b,"notes","")));
         Map<String,Object> created=one("SELECT id FROM bookings WHERE id=currval(pg_get_serial_sequence('bookings','id'))",Map.of()); long id=((Number)created.get("id")).longValue(); db.update("INSERT INTO booking_status_history(booking_id,changed_by,status) VALUES(:b,:u,'PENDING')",Map.of("b",id,"u",u.id)); return booking(id); }
     @GetMapping("/bookings") List<Map<String,Object>> bookings(@RequestParam(required=false) String status,@RequestParam(required=false) String date,HttpServletRequest r) { User u=auth(r);
-        String base="SELECT b.id,b.service_id,s.title service,s.provider_id,p.name provider,b.customer_id,c.name customer,b.scheduled_at,b.address,b.notes,b.status,b.created_at FROM bookings b JOIN services s ON s.id=b.service_id JOIN app_users p ON p.id=s.provider_id JOIN app_users c ON c.id=b.customer_id WHERE (:status IS NULL OR b.status=:status) AND (:date IS NULL OR b.scheduled_at::date=cast(:date as date))";
-        if(u.role.equals("ADMIN")) return list(base+" ORDER BY b.scheduled_at DESC",params(status,date));
-        if(u.role.equals("CUSTOMER")) return list(base+" AND b.customer_id=:uid ORDER BY b.scheduled_at DESC",params(status,date).addValue("uid",u.id));
-        if(u.role.equals("PROVIDER")) return list(base+" AND s.provider_id=:uid ORDER BY b.scheduled_at DESC",params(status,date).addValue("uid",u.id)); throw forbidden(); }
+        StringBuilder sql=new StringBuilder("SELECT b.id,b.service_id,s.title service,s.provider_id,p.name provider,b.customer_id,c.name customer,b.scheduled_at,b.address,b.notes,b.status,b.created_at FROM bookings b JOIN services s ON s.id=b.service_id JOIN app_users p ON p.id=s.provider_id JOIN app_users c ON c.id=b.customer_id WHERE true");
+        MapSqlParameterSource params=new MapSqlParameterSource();
+        if(status!=null && !status.isBlank()) { sql.append(" AND b.status=:status"); params.addValue("status",status.trim().toUpperCase(Locale.ROOT)); }
+        if(date!=null && !date.isBlank()) { sql.append(" AND b.scheduled_at::date=cast(:date as date)"); params.addValue("date",date.trim()); }
+        if(u.role.equals("CUSTOMER")) { sql.append(" AND b.customer_id=:uid"); params.addValue("uid",u.id); }
+        else if(u.role.equals("PROVIDER")) { sql.append(" AND s.provider_id=:uid"); params.addValue("uid",u.id); }
+        else if(!u.role.equals("ADMIN")) throw forbidden();
+        sql.append(" ORDER BY b.scheduled_at DESC");
+        return list(sql.toString(),params); }
     @PatchMapping("/bookings/{id}/status") Map<String,Object> bookingStatus(@PathVariable long id,@RequestBody Map<String,Object>b,HttpServletRequest r) { User u=role(r,"PROVIDER"); String s=required(b,"status",20).toUpperCase(Locale.ROOT);
         if(!Set.of("ACCEPTED","REJECTED","COMPLETED").contains(s)) throw bad("Invalid booking status");
         db.update("UPDATE bookings SET status=:s WHERE id=:id AND status IN ('PENDING','ACCEPTED') AND service_id IN (SELECT id FROM services WHERE provider_id=:p)",Map.of("s",s,"id",id,"p",u.id));
