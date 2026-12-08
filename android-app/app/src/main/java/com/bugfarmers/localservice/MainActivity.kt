@@ -75,10 +75,22 @@ private val Blue = androidx.compose.ui.graphics.Color(0xFF2457D6)
         Text("Find trusted local help",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold); Text("Book reliable services near you.")
         if(isRegister) { Field("Full name",name,{name=it}); Field("Phone (optional)",phone,{phone=it}) }
         Field("Email",email,{email=it}); Field("Password",password,{password=it},true)
+        if (isRegister) {
+            PasswordRule("At least 1 character", password.isNotEmpty())
+            PasswordRule("100 characters or fewer", password.length <= 100)
+            Text("Development mode: any non-empty password is accepted.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         error?.let { ErrorCard(it) }
-        Button(onClick={if(isRegister)register(name,email,phone,password) else login(email,password)},enabled=!loading,modifier=Modifier.fillMaxWidth()) { Text(if(loading)"Please wait…" else if(isRegister)"Create customer account" else "Sign in") }
+        Button(onClick={if(isRegister)register(name,email,phone,password) else login(email,password)},enabled=!loading && (!isRegister || (password.isNotEmpty() && password.length <= 100)),modifier=Modifier.fillMaxWidth()) { Text(if(loading)"Please wait…" else if(isRegister)"Create customer account" else "Sign in") }
         TextButton(onClick={isRegister=!isRegister}) { Text(if(isRegister)"Already have an account? Sign in" else "New here? Create an account") }
     } } }
+}
+
+@Composable private fun PasswordRule(label:String, satisfied:Boolean) {
+    Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(if(satisfied) "✓" else "×", color=if(satisfied) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error, fontWeight=FontWeight.Bold)
+        Text(label, color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable private fun Explore(s:AppState,vm:AppViewModel,onSelect:(Map<String,Any>)->Unit) {

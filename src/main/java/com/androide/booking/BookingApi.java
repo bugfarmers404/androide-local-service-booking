@@ -47,7 +47,6 @@ public class BookingApi {
 
     @PostMapping("/auth/register") Map<String,Object> register(@RequestBody Map<String,Object> b) {
         String name = required(b,"name",120), email = required(b,"email",254).toLowerCase(Locale.ROOT), pass = required(b,"password",100);
-        if (pass.length() < 8) throw bad("Password must be at least 8 characters");
         try { db.update("INSERT INTO app_users(name,email,password_hash,role,phone) VALUES (:n,:e,:p,'CUSTOMER',:phone)",
                 new MapSqlParameterSource().addValue("n",name).addValue("e",email).addValue("p",passwords.encode(pass)).addValue("phone",str(b,"phone",""))); }
         catch (Exception e) { throw new ResponseStatusException(HttpStatus.CONFLICT,"Email is already registered"); }
