@@ -72,7 +72,18 @@ public class BookingApi {
     @DeleteMapping("/admin/categories/{id}") Map<String,Object> removeCategory(@PathVariable long id,HttpServletRequest r) { role(r,"ADMIN"); db.update("UPDATE categories SET active=false WHERE id=:id",Map.of("id",id)); return Map.of("ok",true); }
 
     @GetMapping("/services") List<Map<String,Object>> services(@RequestParam(required=false) String q,@RequestParam(required=false) Long categoryId) {
-        return list("SELECT s.id,s.title,s.description,s.price,s.category_id,c.name category,s.provider_id,u.name provider,coalesce(avg(r.rating),0) rating,count(r.id) review_count FROM services s JOIN categories c ON c.id=s.category_id JOIN app_users u ON u.id=s.provider_id LEFT JOIN reviews r ON r.provider_id=u.id WHERE s.active=true AND c.active=true AND (:q IS NULL OR lower(s.title||' '||s.description||' '||u.name) LIKE lower('%'||:q||'%')) AND (:cid IS NULL OR c.id=:cid) GROUP BY s.id,c.name,u.name ORDER BY s.created_at DESC",new MapSqlParameterSource().addValue("q",emptyNull(q)).addValue("cid",categoryId));
+        StringBuilder sql = new StringBuilder("SELECT s.id,s.title,s.description,s.price,s.category_id,c.name category,s.provider_id,u.name provider,coalesce(avg(r.rating),0) rating,count(r.id) review_count FROM services s JOIN categories c ON c.id=s.category_id JOIN app_users u ON u.id=s.provider_id LEFT JOIN reviews r ON r.provider_id=u.id WHERE s.active=true AND c.active=true");
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND lower(s.title||' '||s.description||' '||u.name) LIKE lower(:q)");
+            params.addValue("q", "%" + q.trim() + "%");
+        }
+        if (categoryId != null) {
+            sql.append(" AND c.id=:cid");
+            params.addValue("cid", categoryId);
+        }
+        sql.append(" GROUP BY s.id,c.name,u.name ORDER BY s.created_at DESC");
+        return list(sql.toString(), params);
     }
     @GetMapping("/services/{id}") Map<String,Object> service(@PathVariable long id) { return one("SELECT s.id,s.title,s.description,s.price,s.category_id,c.name category,s.provider_id,u.name provider,coalesce(avg(r.rating),0) rating,count(r.id) review_count FROM services s JOIN categories c ON c.id=s.category_id JOIN app_users u ON u.id=s.provider_id LEFT JOIN reviews r ON r.provider_id=u.id WHERE s.id=:id AND s.active=true GROUP BY s.id,c.name,u.name",Map.of("id",id)); }
     @PostMapping("/provider/services") Map<String,Object> addService(@RequestBody Map<String,Object>b,HttpServletRequest r) { User u=role(r,"PROVIDER");
