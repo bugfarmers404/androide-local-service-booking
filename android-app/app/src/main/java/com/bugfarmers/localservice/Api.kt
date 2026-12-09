@@ -40,6 +40,10 @@ interface BookingApiService {
     @POST("api/bookings") suspend fun book(@Header("Authorization") auth: String, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @GET("api/bookings") suspend fun bookings(@Header("Authorization") auth: String, @Query("status") status: String? = null, @Query("date") date: String? = null): List<Map<String, Any>>
     @GET("api/bookings/{id}") suspend fun booking(@Header("Authorization") auth: String, @Path("id") id: Long): Map<String, Any>
+    @POST("api/bookings/{bookingId}/conversation") suspend fun startConversation(@Header("Authorization") auth: String, @Path("bookingId") bookingId: Long): Map<String, Any>
+    @GET("api/conversations") suspend fun conversations(@Header("Authorization") auth: String): List<Map<String, Any>>
+    @GET("api/conversations/{id}/messages") suspend fun conversationMessages(@Header("Authorization") auth: String, @Path("id") id: Long): List<Map<String, Any>>
+    @POST("api/conversations/{id}/messages") suspend fun sendConversationMessage(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @PATCH("api/bookings/{id}/status") suspend fun changeBooking(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @POST("api/bookings/{id}/review") suspend fun review(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: Map<String, @JvmSuppressWildcards Any>): Map<String, Any>
     @GET("api/admin/dashboard") suspend fun dashboard(@Header("Authorization") auth: String): Map<String, Any>

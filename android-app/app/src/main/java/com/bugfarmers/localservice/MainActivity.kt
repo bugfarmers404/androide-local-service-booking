@@ -1,19 +1,29 @@
 package com.bugfarmers.localservice
 
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -21,29 +31,42 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -52,7 +75,18 @@ import androidx.navigation.compose.rememberNavController
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import com.bugfarmers.localservice.ui.theme.AppSpacing
+import com.bugfarmers.localservice.ui.theme.AuthBackgroundBottom
+import com.bugfarmers.localservice.ui.theme.AuthBackgroundTop
+import com.bugfarmers.localservice.ui.theme.AuthBlue
+import com.bugfarmers.localservice.ui.theme.AuthCardSurface
+import com.bugfarmers.localservice.ui.theme.AuthCyan
+import com.bugfarmers.localservice.ui.theme.AuthError
+import com.bugfarmers.localservice.ui.theme.AuthFieldSurface
+import com.bugfarmers.localservice.ui.theme.AuthMuted
+import com.bugfarmers.localservice.ui.theme.AuthOutline
+import com.bugfarmers.localservice.ui.theme.AuthText
 import com.bugfarmers.localservice.ui.theme.LocalServiceBookingTheme
 import com.bugfarmers.localservice.ui.theme.StatusAccepted
 import com.bugfarmers.localservice.ui.theme.StatusAcceptedText
@@ -66,6 +100,7 @@ import com.bugfarmers.localservice.ui.theme.StatusRejected
 import com.bugfarmers.localservice.ui.theme.StatusRejectedText
 import java.time.OffsetDateTime
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -78,7 +113,42 @@ class MainActivity : ComponentActivity() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun BookingApp(vm: AppViewModel = viewModel()) = LocalServiceBookingTheme {
+@Composable fun BookingApp() = LocalServiceBookingTheme(darkTheme=true) {
+    Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
+        LocalNetworkPermissionGate { BookingAppAuthorized() }
+    }
+}
+
+private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+
+@Composable private fun LocalNetworkPermissionGate(content:@Composable ()->Unit) {
+    val context=LocalContext.current
+    val permissionRequired=Build.VERSION.SDK_INT>=37
+    var granted by remember(context,permissionRequired) { mutableStateOf(!permissionRequired || ContextCompat.checkSelfPermission(context,LocalNetworkPermission)==PackageManager.PERMISSION_GRANTED) }
+    var denied by remember { mutableStateOf(false) }
+    val requestPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> granted=allowed; denied=!allowed }
+    if(!permissionRequired||granted) content() else {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AuthBackgroundTop,AuthBackgroundBottom))).systemBarsPadding().padding(AppSpacing.xl),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            Surface(shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan)) { Icon(Icons.Outlined.WorkOutline,contentDescription=null,tint=AuthCyan,modifier=Modifier.padding(AppSpacing.lg).size(44.dp)) }
+            Spacer(Modifier.height(AppSpacing.xl))
+            Text(stringResource(R.string.local_network_permission_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(AppSpacing.sm))
+            Text(stringResource(R.string.local_network_permission_explanation),style=MaterialTheme.typography.bodyLarge,color=AuthMuted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            if(denied) {
+                Spacer(Modifier.height(AppSpacing.md))
+                Text(stringResource(R.string.local_network_permission_denied),style=MaterialTheme.typography.bodyMedium,color=AuthError,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            Spacer(Modifier.height(AppSpacing.xl))
+            Button(onClick={denied=false;requestPermission.launch(LocalNetworkPermission)},modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) { Text(stringResource(R.string.allow_local_network),fontWeight=FontWeight.SemiBold) }
+            if(denied) {
+                TextButton(onClick={context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",context.packageName,null)))}) { Text(stringResource(R.string.open_app_settings),color=AuthText) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun BookingAppAuthorized(vm: AppViewModel = viewModel()) {
     val s by vm.state.collectAsState()
     var selectedService by remember { mutableStateOf<Map<String,Any>?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
@@ -88,21 +158,21 @@ class MainActivity : ComponentActivity() {
     var reviewBooking by remember { mutableStateOf<Map<String,Any>?>(null) }
     if(s.initializing) {
         StartupScreen()
-        return@LocalServiceBookingTheme
+        return
     }
     if(s.session == null) {
         LoginScreen(s.loading,s.error,{name,username,email,phone,password,role->vm.register(name,username,email,phone,password,role)},{email,password->vm.login(email,password)})
-        return@LocalServiceBookingTheme
+        return
     }
     val role = s.session!!.user["role"].toString()
-    val tabs = when(role) { "ADMIN" -> listOf("Dashboard","Users","Categories","Bookings","Account"); "PROVIDER" -> listOf("Dashboard","Bookings","My services","Account"); else -> listOf("Explore","Bookings","Account") }
+    val tabs = when(role) { "ADMIN" -> listOf("Dashboard","Users","Categories","Bookings","Account"); "PROVIDER" -> listOf("Dashboard","Bookings","Inbox","My services","Account"); else -> listOf("Explore","Bookings","Inbox","Account") }
     val startTab = tabs.first()
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route ?: startTab.routeKey()
-    Scaffold(topBar={ TopAppBar(title={ Column { Text(stringResource(R.string.local_service_booking),fontWeight=FontWeight.Bold); Text(stringResource(R.string.signed_in_as,s.session!!.user["name"].toString(),roleLabel(role)),style=MaterialTheme.typography.labelMedium) } }, actions={ IconButton(onClick={vm.refresh()}) { Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh)) } }) },
+    Scaffold(containerColor=MaterialTheme.colorScheme.background,topBar={ if(!(role in setOf("CUSTOMER","PROVIDER")&&currentRoute in setOf("explore","bookings","inbox","account"))) TopAppBar(title={ Column { Text(stringResource(R.string.local_service_booking),fontWeight=FontWeight.Bold); Text(stringResource(R.string.signed_in_as,s.session!!.user["name"].toString(),roleLabel(role)),style=MaterialTheme.typography.labelMedium) } }, actions={ IconButton(onClick={vm.refresh()}) { Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh)) } }) },
         bottomBar={ NavigationBar { tabs.forEach { tab -> val route=tab.routeKey(); NavigationBarItem(selected=currentRoute==route,onClick={navController.navigate(route) { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }},icon={Icon(tabIcon(tab),contentDescription=stringResource(tabLabel(tab)))},label={Text(stringResource(tabLabel(tab)))}) } } }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=AppSpacing.screen)) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).padding(horizontal=AppSpacing.screen)) {
             if(s.offline) OfflineBanner()
             s.error?.let { ErrorCard(it) }; s.notice?.let { Text(it,color=MaterialTheme.colorScheme.secondary,modifier=Modifier.padding(AppSpacing.xs)) }
             NavHost(navController=navController,startDestination=startTab.routeKey(),modifier=Modifier.weight(1f)) {
@@ -110,8 +180,9 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize()) {
                         when(tab) {
                             "Explore" -> Explore(s,vm,{selectedService=it;vm.openProvider(it.lng("provider_id"))})
-                            "Bookings" -> BookingList(s,vm,{reviewBooking=it},{vm.openBooking(it)})
-                            "Account" -> Account(s,vm)
+                            "Bookings" -> BookingList(s,vm,{reviewBooking=it},{vm.openBooking(it)},{navController.navigate("explore") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
+                            "Inbox" -> InboxScreen(s,vm,{navController.navigate("bookings") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
+                            "Account" -> Account(s,vm,{navController.navigate("bookings") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }},{navController.navigate("inbox") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
                             "My services" -> { ProviderProfile(s,vm); ProviderServices(s,vm,{editing=it;dialog="service"},{dialog="service";editing=null}) }
                             "Dashboard" -> if(role=="ADMIN") AdminOverview(s) else if(role=="PROVIDER") ProviderDashboard(s,vm) else Explore(s,vm,{selectedService=it;vm.openProvider(it.lng("provider_id"))})
                             "Users" -> AdminUsers(s,vm,{dialog="user"},{editingUser=it;dialog="user_edit"})
@@ -127,7 +198,7 @@ class MainActivity : ComponentActivity() {
     if(dialog=="category") CategoryEditor(categoryEdit,{n,d,icon,active-> if(categoryEdit==null)vm.addCategory(n,d,icon) else vm.updateCategory(categoryEdit!!.lng("id"),n,d,icon,active);dialog=null},{dialog=null})
     if(dialog=="user") UserEditor({n,username,e,p,r,phone->vm.addUser(n,username,e,p,r,phone);dialog=null},{dialog=null})
     if(dialog=="user_edit" && editingUser!=null) UserEditEditor(editingUser!!,{n,username,e,phone,r,password->vm.editUser(editingUser!!.lng("id"),n,username,e,phone,r,password);dialog=null;editingUser=null},{dialog=null;editingUser=null})
-    if(s.bookingDetail.isNotEmpty()) BookingDetailDialog(s.bookingDetail,role,vm,{vm.closeBooking()},{reviewBooking=s.bookingDetail;vm.closeBooking()})
+    if(s.bookingDetail.isNotEmpty()) BookingDetailDialog(s.bookingDetail,role,vm,{vm.closeBooking()},{reviewBooking=s.bookingDetail;vm.closeBooking()},{id->vm.startConversation(id);navController.navigate("inbox") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
     if(reviewBooking!=null) ReviewEditor({rating,comment->vm.review(reviewBooking!!.lng("id"),rating,comment);reviewBooking=null},{reviewBooking=null})
 }
 
@@ -148,7 +219,8 @@ private fun String.routeKey() = lowercase().replace(' ', '_')
 @Composable private fun tabLabel(tab: String): Int = when(tab) {
     "Explore" -> R.string.explore
     "Bookings" -> R.string.bookings
-    "Account" -> R.string.account
+    "Inbox" -> R.string.inbox
+    "Account" -> R.string.profile
     "Users" -> R.string.users
     "Categories" -> R.string.service_categories
     "Dashboard" -> R.string.dashboard
@@ -174,6 +246,7 @@ private fun String.routeKey() = lowercase().replace(' ', '_')
 private fun tabIcon(tab: String) = when(tab) {
     "Explore" -> Icons.Outlined.Explore
     "Bookings" -> Icons.AutoMirrored.Outlined.EventNote
+    "Inbox" -> Icons.Outlined.Email
     "Account" -> Icons.Outlined.AccountCircle
     "Users" -> Icons.Outlined.People
     "Categories" -> Icons.Outlined.Category
@@ -183,38 +256,110 @@ private fun tabIcon(tab: String) = when(tab) {
 
 @Composable private fun LoginScreen(loading:Boolean,error:String?,register:(String,String,String,String,String,String)->Unit,login:(String,String)->Unit) {
     var isRegister by remember { mutableStateOf(false) }; var name by remember{mutableStateOf("")}; var username by remember{mutableStateOf("")}; var email by remember{mutableStateOf("")}; var phone by remember{mutableStateOf("")}; var password by remember{mutableStateOf("")}; var confirmPassword by remember{mutableStateOf("")}; var role by remember{mutableStateOf("CUSTOMER")}
-    val validEmail=email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")); val validUsername=username.matches(Regex("[a-zA-Z0-9_.-]{3,60}")); val passwordWithinBcryptLimit=password.toByteArray(Charsets.UTF_8).size<=72; val validPassword=password.isNotEmpty()&&passwordWithinBcryptLimit
-    Box(Modifier.fillMaxSize().padding(20.dp),contentAlignment=Alignment.Center) { Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(4.dp)) { Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()).imePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.find_trusted_local_help),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold); Text(stringResource(R.string.book_reliable_services_near_you))
-        if(isRegister) {
-            Field(stringResource(R.string.full_name),name,{name=it}); Field(stringResource(R.string.username),username,{username=it}); Field(stringResource(R.string.phone_optional),phone,{phone=it})
-            Text(stringResource(R.string.i_need_services_or_i_offer_services),style=MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(selected=role=="CUSTOMER",onClick={role="CUSTOMER"},label={Text(stringResource(R.string.i_need_services))}); FilterChip(selected=role=="PROVIDER",onClick={role="PROVIDER"},label={Text(stringResource(R.string.i_offer_services))}) }
-        }
-        Field(stringResource(R.string.email_or_username),email,{email=it}); Field(stringResource(R.string.password),password,{password=it},password=true)
-        if (isRegister) {
-            PasswordRule(stringResource(R.string.at_least_1_character), password.isNotEmpty())
-            PasswordRule(stringResource(R.string.password_length_limit), passwordWithinBcryptLimit)
-            Text(stringResource(R.string.development_mode_any_non_empty_password_is_accepted), style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Field(stringResource(R.string.confirm_password),confirmPassword,{confirmPassword=it},password=true)
-            PasswordRule(stringResource(R.string.passwords_match),confirmPassword.isNotEmpty()&&confirmPassword==password)
-        }
-        error?.let { ErrorCard(it) }
-        val canRegister=name.isNotBlank()&&validUsername&&validEmail&&validPassword&&confirmPassword==password
-        Button(onClick={if(isRegister)register(name,username,email,phone,password,role) else login(email,password)},enabled=!loading && (!isRegister || canRegister),modifier=Modifier.fillMaxWidth()) { Text(stringResource(if(loading)R.string.please_wait else if(isRegister)R.string.create_account else R.string.sign_in)) }
-        TextButton(onClick={isRegister=!isRegister}) { Text(stringResource(if(isRegister)R.string.already_have_account_sign_in else R.string.new_here_create_account)) }
-    } } }
+    if(isRegister) RegistrationScreen(name,{name=it},username,{username=it},email,{email=it},phone,{phone=it},password,{password=it},confirmPassword,{confirmPassword=it},role,{role=it},loading,error,{register(name,username,email,phone,password,role)},{isRegister=false})
+    else LoginForm(email,{email=it},password,{password=it},loading,error,{login(email,password)},{isRegister=true})
 }
 
-@Composable private fun PasswordRule(label:String, satisfied:Boolean) {
+@Composable private fun RegistrationScreen(name:String,onName:(String)->Unit,username:String,onUsername:(String)->Unit,email:String,onEmail:(String)->Unit,phone:String,onPhone:(String)->Unit,password:String,onPassword:(String)->Unit,confirmPassword:String,onConfirmPassword:(String)->Unit,role:String,onRole:(String)->Unit,loading:Boolean,error:String?,onCreate:()->Unit,onSignIn:()->Unit) {
+    val validEmail=email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")); val validUsername=username.matches(Regex("[a-zA-Z0-9_.-]{3,60}")); val passwordWithinLimit=password.toByteArray(Charsets.UTF_8).size<=72
+    val canRegister=name.isNotBlank()&&validUsername&&validEmail&&password.isNotEmpty()&&passwordWithinLimit&&confirmPassword==password
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AuthBackgroundTop,AuthBackgroundBottom)))) {
+        Box(Modifier.align(Alignment.TopEnd).padding(top=94.dp,end=22.dp).size(118.dp).background(Color.White.copy(alpha=.035f),CircleShape))
+        Box(Modifier.align(Alignment.BottomStart).padding(start=14.dp,bottom=42.dp).size(164.dp).background(Color.White.copy(alpha=.025f),CircleShape))
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.md)) {
+            Box(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(35.dp))
+                        Text(stringResource(R.string.registration_heading),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(stringResource(R.string.join_now),style=MaterialTheme.typography.titleMedium,color=AuthMuted)
+                        Spacer(Modifier.height(AppSpacing.xs))
+                        Field(stringResource(R.string.full_name),name,onName,authStyle=true)
+                        Field(stringResource(R.string.username),username,onUsername,authStyle=true)
+                        Field(stringResource(R.string.phone_optional),phone,onPhone,authStyle=true)
+                        Field(stringResource(R.string.email),email,onEmail,authStyle=true)
+                        Field(stringResource(R.string.password),password,onPassword,password=true,authStyle=true)
+                        PasswordRule(stringResource(R.string.password_required),password.isNotEmpty(),darkStyle=true)
+                        PasswordRule(stringResource(R.string.password_length_limit),password.isNotEmpty()&&passwordWithinLimit,darkStyle=true)
+                        Text(stringResource(R.string.development_mode_any_non_empty_password_is_accepted),style=MaterialTheme.typography.bodySmall,color=AuthMuted)
+                        Field(stringResource(R.string.confirm_password),confirmPassword,onConfirmPassword,password=true,authStyle=true)
+                        if(confirmPassword.isNotEmpty())PasswordRule(stringResource(if(confirmPassword==password)R.string.passwords_match else R.string.confirm_password_mismatch),confirmPassword==password,darkStyle=true)
+                        Text(stringResource(R.string.i_need_services_or_i_offer_services),style=MaterialTheme.typography.titleSmall,color=AuthText,modifier=Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+                            RegistrationRoleCard(stringResource(R.string.role_customer),role=="CUSTOMER",stringResource(R.string.registration_role_customer_hint),Icons.Outlined.Home,{onRole("CUSTOMER")},Modifier.weight(1f))
+                            RegistrationRoleCard(stringResource(R.string.role_provider),role=="PROVIDER",stringResource(R.string.registration_role_provider_hint),Icons.Outlined.WorkOutline,{onRole("PROVIDER")},Modifier.weight(1f))
+                        }
+                        error?.let { RegistrationError(it) }
+                        Button(onClick=onCreate,enabled=!loading&&canRegister,modifier=Modifier.fillMaxWidth().height(54.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) {
+                            Text(stringResource(if(loading)R.string.please_wait else R.string.create_account),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan),shadowElevation=8.dp) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthCyan,modifier=Modifier.size(42.dp))}
+                }
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                Text(stringResource(R.string.already_have_an_account),color=AuthMuted)
+                TextButton(onClick=onSignIn,contentPadding=PaddingValues(start=4.dp,end=8.dp)) { Text(stringResource(R.string.sign_in),color=AuthText,fontWeight=FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+@Composable private fun LoginForm(email:String,onEmail:(String)->Unit,password:String,onPassword:(String)->Unit,loading:Boolean,error:String?,onLogin:()->Unit,onRegister:()->Unit) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AuthBackgroundTop,AuthBackgroundBottom)))) {
+        Box(Modifier.align(Alignment.TopEnd).padding(top=110.dp,end=18.dp).size(130.dp).background(Color.White.copy(alpha=.035f),CircleShape))
+        Box(Modifier.align(Alignment.BottomStart).padding(start=10.dp,bottom=60.dp).size(155.dp).background(Color.White.copy(alpha=.025f),CircleShape))
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=AppSpacing.lg),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            Box(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(34.dp))
+                        Text(stringResource(R.string.login_heading),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(stringResource(R.string.login_subtitle),style=MaterialTheme.typography.bodyLarge,color=AuthMuted)
+                        Spacer(Modifier.height(AppSpacing.xs))
+                        Field(stringResource(R.string.email_or_username),email,onEmail,authStyle=true)
+                        Field(stringResource(R.string.password),password,onPassword,password=true,authStyle=true)
+                        error?.let { RegistrationError(it) }
+                        Button(onClick=onLogin,enabled=!loading&&email.isNotBlank()&&password.isNotEmpty(),modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) {
+                            Text(stringResource(if(loading)R.string.please_wait else R.string.sign_in),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan),shadowElevation=8.dp) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthCyan,modifier=Modifier.size(42.dp))}
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.md))
+            TextButton(onClick=onRegister) { Text(stringResource(R.string.new_here_create_account),color=AuthText,fontWeight=FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable private fun RegistrationRoleCard(title:String,selected:Boolean,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,onClick:()->Unit,modifier:Modifier=Modifier) {
+    Surface(onClick=onClick,modifier=modifier.heightIn(min=78.dp),shape=MaterialTheme.shapes.medium,color=if(selected)AuthCyan.copy(alpha=.16f) else AuthFieldSurface,border=BorderStroke(1.dp,if(selected)AuthCyan else AuthOutline.copy(alpha=.5f))) {
+        Row(Modifier.fillMaxWidth().padding(AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            Icon(icon,contentDescription=null,tint=if(selected)AuthCyan else AuthMuted,modifier=Modifier.size(24.dp))
+            Column { Text(title,color=AuthText,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold);Text(subtitle,color=AuthMuted,style=MaterialTheme.typography.labelSmall) }
+        }
+    }
+}
+
+@Composable private fun RegistrationError(message:String) {
+    Surface(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.small,color=AuthError.copy(alpha=.16f)) { Text(message,Modifier.padding(AppSpacing.sm),color=AuthError,style=MaterialTheme.typography.bodySmall) }
+}
+
+@Composable private fun PasswordRule(label:String, satisfied:Boolean,darkStyle:Boolean=false) {
     Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if(satisfied)R.string.check_password_rule else R.string.unmet_password_rule), color=if(satisfied) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error, fontWeight=FontWeight.Bold)
-        Text(label, color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+        Text(stringResource(if(satisfied)R.string.check_password_rule else R.string.unmet_password_rule), color=if(satisfied)AuthCyan else if(darkStyle)AuthError else MaterialTheme.colorScheme.error, fontWeight=FontWeight.Bold)
+        Text(label, color=if(darkStyle)AuthMuted else MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable private fun Explore(s:AppState,vm:AppViewModel,onSelect:(Map<String,Any>)->Unit) {
     var query by remember { mutableStateOf(s.search) }
+    var showCategoryFilters by remember { mutableStateOf(true) }
     val listState=rememberLazyListState()
     LaunchedEffect(query,s.categoryId) { kotlinx.coroutines.delay(400); if(query!=s.search)vm.search(query,s.categoryId) }
     LaunchedEffect(listState,s.services.size,s.hasMoreServices,s.loading,s.error) {
@@ -225,13 +370,26 @@ private fun tabIcon(tab: String) = when(tab) {
             }
     }
     Column(Modifier.fillMaxSize()) {
-        Text(stringResource(R.string.greeting_hi,s.session?.user?.get("name")?.toString()?.substringBefore(' ').orEmpty()),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=12.dp))
-        Text(stringResource(R.string.what_service_do_you_need_today),color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(bottom=10.dp))
-        OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),label={Text(stringResource(R.string.search_plumbers_cleaners_tutors))},singleLine=true,trailingIcon={if(query.isNotBlank())IconButton(onClick={query="";vm.search("",s.categoryId)}){Icon(Icons.Outlined.Close,contentDescription=stringResource(R.string.clear_search))}})
-        LazyRow(contentPadding=PaddingValues(start=AppSpacing.xxs,end=AppSpacing.md,top=AppSpacing.xs,bottom=AppSpacing.xs),horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
-            item { FilterChip(selected=s.categoryId==null,onClick={vm.search(query,null)},label={Text(stringResource(R.string.all))}) }
-            items(s.categories) { c-> FilterChip(selected=s.categoryId==c.lng("id"),onClick={vm.search(query,c.lng("id"))},label={Text(c["name"].toString())}) }
+        val firstName=s.session?.user?.get("name")?.toString()?.substringBefore(' ').orEmpty()
+        Row(Modifier.fillMaxWidth().padding(top=AppSpacing.sm,bottom=AppSpacing.md),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+            Surface(Modifier.size(48.dp),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer) { Box(contentAlignment=Alignment.Center){Text(firstName.take(1).uppercase().ifBlank{"?"},color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)} }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                Text(stringResource(R.string.greeting_hi,firstName),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                Text(stringResource(R.string.what_service_do_you_need_today),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick=vm::refresh){Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh),tint=MaterialTheme.colorScheme.onSurfaceVariant)}
         }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            OutlinedTextField(query,{query=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.search_plumbers_cleaners_tutors))},singleLine=true,shape=MaterialTheme.shapes.medium,leadingIcon={Icon(Icons.Outlined.Search,contentDescription=null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query="";vm.search("",s.categoryId)}){Icon(Icons.Outlined.Close,contentDescription=stringResource(R.string.clear_search))}})
+            FilledTonalIconButton(onClick={showCategoryFilters=!showCategoryFilters},modifier=Modifier.size(54.dp)){Icon(Icons.Outlined.Tune,contentDescription=stringResource(R.string.filter_categories))}
+        }
+        AnimatedVisibility(visible=showCategoryFilters,enter=fadeIn(),exit=fadeOut()) {
+            LazyRow(contentPadding=PaddingValues(start=AppSpacing.xxs,end=AppSpacing.md,top=AppSpacing.sm,bottom=AppSpacing.xs),horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+                item { FilterChip(selected=s.categoryId==null,onClick={vm.search(query,null)},label={Text(stringResource(R.string.all))}) }
+                items(s.categories) { c-> FilterChip(selected=s.categoryId==c.lng("id"),onClick={vm.search(query,c.lng("id"))},label={Text(c["name"].toString())}) }
+            }
+        }
+        Text(stringResource(R.string.popular_services),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.sm,bottom=AppSpacing.xs))
         when {
             s.services.isEmpty() && s.loading -> Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){repeat(3){LoadingPlaceholder()}}
             s.services.isEmpty() -> Box(Modifier.weight(1f),contentAlignment=Alignment.Center){EmptyState(stringResource(R.string.no_services_found),stringResource(R.string.try_another_search_or_category),stringResource(R.string.clear_filters)){query="";vm.search("",null)}}
@@ -247,7 +405,7 @@ private fun tabIcon(tab: String) = when(tab) {
                             Text(item["description"].toString(),maxLines=2)
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                 Column(verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
-                                    Text(stringResource(R.string.rating_review_count,item.dec("rating").oneDecimal(),item["review_count"]?:0),style=MaterialTheme.typography.labelMedium)
+                                    Text(stringResource(R.string.rating_review_count,item.dec("rating").oneDecimal(),item.lng("review_count")),style=MaterialTheme.typography.labelMedium)
                                     val city=item["city"]?.toString().orEmpty()
                                     if(city.isNotBlank())Text(stringResource(R.string.city_value,city),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(stringResource(R.string.availability_value,availabilityLabel(item["availability_status"]?.toString().orEmpty())),style=MaterialTheme.typography.labelMedium,color=if(item["availability_status"]=="AVAILABLE")MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary)
@@ -284,7 +442,9 @@ private fun tabIcon(tab: String) = when(tab) {
         val providerDescription=provider["description"]?.toString().orEmpty()
         if(providerDescription.isNotBlank())Text(providerDescription,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.service_hourly_price,item["category"].toString(),providerName,item.money("price")))
-        Text(stringResource(R.string.rating_review_count,provider["avg_rating"]?:item.dec("rating").oneDecimal(),provider["review_count"]?:item["review_count"]?:0))
+        val reviewCountValue=provider["review_count"]?:item["review_count"]
+        val reviewCount=(reviewCountValue as? Number)?.toLong()?:reviewCountValue?.toString()?.toDoubleOrNull()?.toLong()?:0L
+        Text(stringResource(R.string.rating_review_count,provider["avg_rating"]?:item.dec("rating").oneDecimal(),reviewCount))
         provider["city"]?.toString()?.takeIf{it.isNotBlank()}?.let{Text(stringResource(R.string.city_value,it))}
         provider["contact"]?.toString()?.takeIf{it.isNotBlank()}?.let{Text(stringResource(R.string.contact_value,it))}
         if(!providerAvailable)Text(stringResource(R.string.provider_unavailable),color=MaterialTheme.colorScheme.error)
@@ -308,16 +468,20 @@ private fun tabIcon(tab: String) = when(tab) {
     if(showTime) AlertDialog(onDismissRequest={showTime=false},title={Text(stringResource(R.string.choose_a_time))},text={TimePicker(state=timeState)},confirmButton={TextButton(onClick={time=LocalTime.of(timeState.hour,timeState.minute);showTime=false}){Text(stringResource(R.string.ok))}},dismissButton={TextButton(onClick={showTime=false}){Text(stringResource(R.string.cancel))}})
 }
 
-@Composable private fun ColumnScope.BookingList(s:AppState,vm:AppViewModel,onReview:(Map<String,Any>)->Unit,onOpen:(Long)->Unit) {
+@Composable private fun ColumnScope.BookingList(s:AppState,vm:AppViewModel,onReview:(Map<String,Any>)->Unit,onOpen:(Long)->Unit,onExplore:()->Unit) {
+    val role=s.session?.user?.get("role").toString()
+    if(role=="CUSTOMER") {
+        CustomerBookingList(s,vm,onReview,onOpen,onExplore)
+        return
+    }
     var filter by remember { mutableStateOf("All") }
     var date by remember { mutableStateOf(s.bookingDate.orEmpty()) }
     var cancelTarget by remember{mutableStateOf<Map<String,Any>?>(null)}
     Text(stringResource(R.string.your_bookings),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=10.dp))
     Row(verticalAlignment=Alignment.CenterVertically){ OutlinedTextField(date,{date=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.date_filter_yyyy_mm_dd))},singleLine=true); TextButton(onClick={vm.filterBookings(date)}){Text(stringResource(R.string.apply))} }
     LazyRow(contentPadding=PaddingValues(horizontal=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf("All","PENDING","ACCEPTED","COMPLETED","CANCELLED","REJECTED")){ f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(if(f=="All")stringResource(R.string.all) else statusLabel(f))}) } }
-    val role=s.session?.user?.get("role").toString()
     val items=s.bookings.filter{filter=="All"||it["status"]==filter}
-    if(items.isEmpty()) EmptyState(stringResource(R.string.no_bookings_yet),stringResource(if(role=="CUSTOMER")R.string.customer_booking_empty else R.string.provider_booking_empty))
+    if(items.isEmpty()) EmptyState(stringResource(R.string.no_bookings_yet),stringResource(R.string.provider_booking_empty))
     LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) { items(items){ b-> Card(onClick={onOpen(b.lng("id"))},modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(b["service"].toString(),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
         Text(stringResource(if(role=="PROVIDER")R.string.customer_name else R.string.provider_name,if(role=="PROVIDER")b["customer"].toString() else b["provider"].toString()))
@@ -330,12 +494,251 @@ private fun tabIcon(tab: String) = when(tab) {
     cancelTarget?.let{booking->AlertDialog(onDismissRequest={cancelTarget=null},title={Text(stringResource(R.string.cancel_booking))},text={Text(stringResource(R.string.confirm_cancel_booking))},confirmButton={Button(onClick={cancelTarget=null;vm.cancelBooking(booking.lng("id"))},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.cancel_booking))}},dismissButton={TextButton(onClick={cancelTarget=null}){Text(stringResource(R.string.close))}})}
 }
 
-@Composable private fun BookingDetailDialog(item:Map<String,Any>,role:String,vm:AppViewModel,close:()->Unit,onReview:()->Unit){
+@Composable private fun CustomerBookingList(s:AppState,vm:AppViewModel,onReview:(Map<String,Any>)->Unit,onOpen:(Long)->Unit,onExplore:()->Unit) {
+    var section by remember { mutableStateOf("UPCOMING") }
+    var query by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(s.bookingDate.orEmpty()) }
+    var showDateFilter by remember { mutableStateOf(false) }
+    var cancelTarget by remember { mutableStateOf<Map<String,Any>?>(null) }
+    val firstName=s.session?.user?.get("name")?.toString()?.substringBefore(' ').orEmpty()
+    val sections=listOf("UPCOMING" to R.string.booking_tab_upcoming,"HISTORY" to R.string.booking_tab_history,"CANCELLED" to R.string.booking_tab_cancelled)
+    val sectionBookings=s.bookings.filter { booking ->
+        val status=booking["status"]?.toString()?.uppercase().orEmpty()
+        when(section) {
+            "UPCOMING" -> status=="PENDING"||status=="ACCEPTED"
+            "HISTORY" -> status=="COMPLETED"||status=="REJECTED"
+            else -> status=="CANCELLED"
+        }
+    }.filter { booking ->
+        val searchable=listOf("service","provider","status","address").joinToString(" "){booking[it]?.toString().orEmpty()}
+        query.isBlank()||searchable.contains(query.trim(),ignoreCase=true)
+    }
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Row(Modifier.fillMaxWidth().padding(top=AppSpacing.sm),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+            Surface(Modifier.size(48.dp),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer) {
+                Box(contentAlignment=Alignment.Center){Text(firstName.take(1).uppercase().ifBlank{"?"},color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
+            }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                Text(stringResource(R.string.greeting_hi,firstName),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                Text(stringResource(R.string.booking_tab_subtitle),style=MaterialTheme.typography.bodySmall,color=AuthMuted)
+            }
+            IconButton(onClick=vm::refresh){Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh),tint=AuthMuted)}
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            OutlinedTextField(query,{query=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.search_my_bookings))},singleLine=true,shape=MaterialTheme.shapes.medium,leadingIcon={Icon(Icons.Outlined.Search,contentDescription=null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Outlined.Close,contentDescription=stringResource(R.string.clear_search))}})
+            FilledTonalIconButton(onClick={showDateFilter=!showDateFilter},modifier=Modifier.size(54.dp)){Icon(Icons.Outlined.Tune,contentDescription=stringResource(R.string.booking_date_filter))}
+        }
+        if(showDateFilter) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            OutlinedTextField(date,{date=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.date_filter_yyyy_mm_dd))},singleLine=true,shape=MaterialTheme.shapes.medium)
+            TextButton(onClick={vm.filterBookings(date)}){Text(stringResource(R.string.apply))}
+            if(s.bookingDate!=null) TextButton(onClick={date="";vm.filterBookings(null)}){Text(stringResource(R.string.clear_search))}
+        }
+        Text(stringResource(R.string.my_bookings_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.xs))
+        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(AuthFieldSurface).padding(4.dp)) {
+            sections.forEach { (key,label) ->
+                val selected=section==key
+                Box(Modifier.weight(1f).clip(MaterialTheme.shapes.small).background(if(selected)AuthCardSurface else Color.Transparent).clickable { section=key }.padding(vertical=11.dp),contentAlignment=Alignment.Center) {
+                    Text(stringResource(label),color=if(selected)AuthText else AuthMuted,style=MaterialTheme.typography.labelLarge,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium)
+                }
+            }
+        }
+        if(sectionBookings.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                EmptyState(stringResource(R.string.no_bookings_yet),stringResource(R.string.no_bookings_in_section))
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(top=AppSpacing.xs,bottom=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                items(sectionBookings,key={it["id"]?.toString()?:it.hashCode().toString()}) { booking ->
+                    CustomerBookingCard(booking,section,onOpen,{onReview(booking)},onExplore,{cancelTarget=booking})
+                }
+            }
+        }
+    }
+    cancelTarget?.let { booking ->
+        AlertDialog(onDismissRequest={cancelTarget=null},title={Text(stringResource(R.string.cancel_booking))},text={Text(stringResource(R.string.confirm_cancel_booking))},confirmButton={Button(onClick={cancelTarget=null;vm.cancelBooking(booking.lng("id"))},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.cancel_booking))}},dismissButton={TextButton(onClick={cancelTarget=null}){Text(stringResource(R.string.close))}})
+    }
+}
+
+@Composable private fun CustomerBookingCard(booking:Map<String,Any>,section:String,onOpen:(Long)->Unit,onReview:()->Unit,onExplore:()->Unit,onCancel:()->Unit) {
+    val status=booking["status"]?.toString().orEmpty()
+    val providerName=booking["provider"]?.toString()?.takeIf{it.isNotBlank()}?:stringResource(R.string.service_provider)
+    val canCancel=canCustomerCancel(status,booking["scheduled_at"])
+    Card(onClick={onOpen(booking.lng("id"))},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.38f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+        Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                    Text(booking["service"]?.toString().orEmpty(),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=AuthText)
+                    Text(stringResource(R.string.booking_reference,booking.lng("id")),style=MaterialTheme.typography.labelMedium,color=AuthMuted)
+                }
+                StatusBadge(status)
+            }
+            HorizontalDivider(color=AuthOutline.copy(alpha=.22f))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                Surface(Modifier.size(44.dp),shape=MaterialTheme.shapes.small,color=AuthFieldSurface) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Category,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(23.dp))}
+                }
+                ProviderAvatar(booking["provider_photo_url"]?.toString(),providerName,42.dp)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                    Text(providerName,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold,color=AuthText)
+                    Text(stringResource(R.string.local_service_professional),style=MaterialTheme.typography.labelSmall,color=AuthMuted)
+                }
+                Text(stringResource(R.string.price_total_value,booking.money("total_price")),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+                Icon(Icons.AutoMirrored.Outlined.EventNote,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(18.dp))
+                Text(formatDateTime(booking["scheduled_at"]),style=MaterialTheme.typography.bodyMedium,color=AuthText)
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+                Icon(Icons.Outlined.Home,contentDescription=null,tint=AuthMuted,modifier=Modifier.size(18.dp))
+                Text(booking["address"]?.toString().orEmpty(),style=MaterialTheme.typography.bodySmall,color=AuthMuted,maxLines=1)
+            }
+            HorizontalDivider(color=AuthOutline.copy(alpha=.22f))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End) {
+                when(section) {
+                    "UPCOMING" -> {
+                        TextButton(onClick={onOpen(booking.lng("id"))}){Text(stringResource(R.string.track_professional))}
+                        if(canCancel) TextButton(onClick=onCancel){Text(stringResource(R.string.cancel_booking),color=MaterialTheme.colorScheme.error)}
+                    }
+                    "HISTORY" -> {
+                        if(status=="COMPLETED"&&booking["reviewed"]!=true) TextButton(onClick=onReview){Text(stringResource(R.string.rate_and_review))}
+                        TextButton(onClick=onExplore){Text(stringResource(R.string.book_again))}
+                    }
+                    else -> TextButton(onClick={onOpen(booking.lng("id"))}){Text(stringResource(R.string.view_booking_details))}
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun InboxScreen(s:AppState,vm:AppViewModel,onBookings:()->Unit) {
+    val active=s.activeConversation
+    if(active!=null) {
+        BackHandler { vm.closeConversation() }
+        ConversationThread(s,vm,active)
+        return
+    }
+    var query by remember { mutableStateOf("") }
+    var unreadOnly by remember { mutableStateOf(false) }
+    val firstName=s.session?.user?.get("name")?.toString()?.substringBefore(' ').orEmpty()
+    val conversations=s.conversations.filter { conversation ->
+        val searchText=listOf("other_name","service","last_message").joinToString(" "){conversation[it]?.toString().orEmpty()}
+        (query.isBlank()||searchText.contains(query.trim(),ignoreCase=true))&&(!unreadOnly||((conversation["unread_count"] as? Number)?.toInt()?:0)>0)
+    }
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Row(Modifier.fillMaxWidth().padding(top=AppSpacing.sm),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+            ProviderAvatar(s.session?.user?.get("photo_url")?.toString(),firstName,48.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                Text(stringResource(R.string.greeting_hi,firstName),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                Text(stringResource(R.string.inbox_subtitle),style=MaterialTheme.typography.bodySmall,color=AuthMuted)
+            }
+            IconButton(onClick=vm::refresh){Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh),tint=AuthMuted)}
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            OutlinedTextField(query,{query=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.search_inbox))},singleLine=true,shape=MaterialTheme.shapes.medium,leadingIcon={Icon(Icons.Outlined.Search,contentDescription=null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Outlined.Close,contentDescription=stringResource(R.string.clear_search))}})
+            FilledTonalIconButton(onClick={unreadOnly=!unreadOnly},modifier=Modifier.size(54.dp),colors=IconButtonDefaults.filledTonalIconButtonColors(containerColor=if(unreadOnly)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,contentColor=if(unreadOnly)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)){Icon(Icons.Outlined.Tune,contentDescription=stringResource(if(unreadOnly)R.string.show_all_conversations else R.string.filter_unread_conversations))}
+        }
+        Text(stringResource(R.string.inbox),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.xs))
+        if(conversations.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                    Surface(Modifier.size(72.dp),shape=CircleShape,color=AuthFieldSurface) { Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Email,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(34.dp))} }
+                    Text(stringResource(if(s.conversations.isEmpty())R.string.no_conversations_title else R.string.no_conversations_found),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=AuthText)
+                    Text(stringResource(if(s.conversations.isEmpty())R.string.no_conversations_detail else R.string.conversations_not_found_detail),style=MaterialTheme.typography.bodyMedium,color=AuthMuted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    if(s.conversations.isEmpty())OutlinedButton(onClick=onBookings){Text(stringResource(R.string.go_to_bookings))}
+                    else TextButton(onClick={query="";unreadOnly=false}){Text(stringResource(R.string.clear_filters))}
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(top=AppSpacing.xs,bottom=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                items(conversations,key={it["id"]?.toString()?:it.hashCode().toString()}) { conversation ->
+                    InboxConversationCard(conversation){vm.openConversation(conversation)}
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun InboxConversationCard(conversation:Map<String,Any>,onClick:()->Unit) {
+    val name=conversation["other_name"]?.toString().orEmpty().ifBlank { stringResource(R.string.service_provider) }
+    val preview=conversation["last_message"]?.toString()?.ifBlank { null }
+        ?: stringResource(R.string.start_conversation_about,conversation["service"]?.toString().orEmpty())
+    val unread=(conversation["unread_count"] as? Number)?.toInt()?:0
+    Card(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.35f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+        Row(Modifier.fillMaxWidth().padding(AppSpacing.md),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.md)) {
+            ProviderAvatar(conversation["other_photo_url"]?.toString(),name,58.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text(name,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold,color=AuthText,maxLines=1)
+                    Text(chatTime(conversation["last_message_at"]),style=MaterialTheme.typography.labelMedium,color=AuthMuted,maxLines=1)
+                }
+                Text(preview,style=MaterialTheme.typography.bodyMedium,color=AuthMuted,maxLines=1)
+                Text(conversation["service"]?.toString().orEmpty(),style=MaterialTheme.typography.labelSmall,color=AuthCyan,maxLines=1)
+            }
+            if(unread>0) Surface(Modifier.size(11.dp),shape=CircleShape,color=AuthCyan){}
+        }
+    }
+}
+
+@Composable private fun ConversationThread(s:AppState,vm:AppViewModel,conversation:Map<String,Any>) {
+    var draft by remember(conversation["id"]) { mutableStateOf("") }
+    val listState=rememberLazyListState()
+    val currentUser=s.session?.user?.get("id")?.toString()
+    val name=conversation["other_name"]?.toString().orEmpty()
+    LaunchedEffect(s.conversationMessages.size) { if(s.conversationMessages.isNotEmpty())listState.animateScrollToItem(s.conversationMessages.lastIndex) }
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Row(Modifier.fillMaxWidth().padding(top=AppSpacing.sm,bottom=AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+            IconButton(onClick=vm::closeConversation){Icon(Icons.Outlined.ArrowBack,contentDescription=stringResource(R.string.back_to_inbox),tint=AuthText)}
+            ProviderAvatar(conversation["other_photo_url"]?.toString(),name,44.dp)
+            Column(Modifier.weight(1f)) {
+                Text(name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=AuthText,maxLines=1)
+                Text(conversation["service"]?.toString().orEmpty(),style=MaterialTheme.typography.labelMedium,color=AuthMuted,maxLines=1)
+            }
+        }
+        HorizontalDivider(color=AuthOutline.copy(alpha=.35f))
+        if(s.conversationMessages.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                Text(stringResource(R.string.start_conversation_detail,conversation["service"]?.toString().orEmpty()),style=MaterialTheme.typography.bodyLarge,color=AuthMuted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(vertical=AppSpacing.sm),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                items(s.conversationMessages,key={it["id"]?.toString()?:it.hashCode().toString()}) { message ->
+                    val mine=message["sender_id"]?.toString()==currentUser
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start) {
+                        Surface(shape=MaterialTheme.shapes.medium,color=if(mine)MaterialTheme.colorScheme.primaryContainer else AuthCardSurface,border=if(mine)null else BorderStroke(1.dp,AuthOutline.copy(alpha=.28f)),modifier=Modifier.widthIn(max=300.dp)) {
+                            Column(Modifier.padding(horizontal=AppSpacing.md,vertical=AppSpacing.sm),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+                                Text(message["body"]?.toString().orEmpty(),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else AuthText,style=MaterialTheme.typography.bodyLarge)
+                                Text(chatTime(message["created_at"]),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=.72f) else AuthMuted,style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom=AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
+            OutlinedTextField(draft,{draft=it},modifier=Modifier.weight(1f),label={Text(stringResource(R.string.write_message))},shape=MaterialTheme.shapes.medium,maxLines=4)
+            Button(onClick={val message=draft.trim();if(message.isNotEmpty()){vm.sendMessage(message);draft=""}},enabled=draft.isNotBlank()&&!s.loading,modifier=Modifier.height(54.dp)){Text(stringResource(R.string.send_message))}
+        }
+    }
+}
+
+private fun chatTime(value:Any?):String {
+    val time=runCatching{Instant.parse(value?.toString().orEmpty())}.getOrNull()?:return ""
+    val minutes=Duration.between(time,Instant.now()).toMinutes().coerceAtLeast(0)
+    return when {
+        minutes<1 -> "now"
+        minutes<60 -> "$minutes min ago"
+        minutes<1440 -> "${minutes/60} h ago"
+        minutes<10080 -> "${minutes/1440} d ago"
+        else -> DateTimeFormatter.ofPattern("MMM d",Locale.getDefault()).withZone(ZoneId.systemDefault()).format(time)
+    }
+}
+
+@Composable private fun BookingDetailDialog(item:Map<String,Any>,role:String,vm:AppViewModel,close:()->Unit,onReview:()->Unit,onMessage:(Long)->Unit){
     val history=item["history"] as? List<*> ?: emptyList<Any>()
     var confirmCancel by remember{mutableStateOf(false)}
     AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.booking_details))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text(item["service"].toString(),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text(stringResource(R.string.service_by_provider,item["category"].toString(),item["provider"].toString()));Text(stringResource(R.string.customer_name,item["customer"].toString()));Text(formatDateTime(item["scheduled_at"]));Text(stringResource(R.string.duration_total_price,item["duration_hours"].toString(),item.money("total_price")));Text(stringResource(R.string.address_value,item["address"].toString()));if(!item["notes"].toString().isNullOrBlank())Text(stringResource(R.string.notes_value,item["notes"].toString()));StatusBadge(item["status"].toString());Text(stringResource(R.string.status_history),fontWeight=FontWeight.Bold);history.filterIsInstance<Map<String,Any>>().forEach{Text(stringResource(R.string.status_history_entry,statusLabel(it["status"].toString()),formatDateTime(it["changed_at"]))) }
-    }},confirmButton={Row{if(role=="CUSTOMER"&&canCustomerCancel(item["status"].toString(),item["scheduled_at"]))TextButton(onClick={confirmCancel=true}){Text(stringResource(R.string.cancel))};if(role=="PROVIDER"&&item["status"]=="PENDING"){TextButton(onClick={vm.bookingStatus(item.lng("id"),"REJECTED");close()}){Text(stringResource(R.string.decline))};Button(onClick={vm.bookingStatus(item.lng("id"),"ACCEPTED");close()}){Text(stringResource(R.string.accept))}};if(role=="PROVIDER"&&item["status"]=="ACCEPTED")Button(onClick={vm.bookingStatus(item.lng("id"),"COMPLETED");close()}){Text(stringResource(R.string.complete))};if(role=="CUSTOMER"&&item["status"]=="COMPLETED"&&item["reviewed"]!=true)TextButton(onClick=onReview){Text(stringResource(R.string.review))};TextButton(onClick=close){Text(stringResource(R.string.close))}}})
+    }},confirmButton={Column(horizontalAlignment=Alignment.End){if(role=="CUSTOMER"||role=="PROVIDER")TextButton(onClick={onMessage(item.lng("id"))}){Text(stringResource(R.string.message_professional))};Row{if(role=="CUSTOMER"&&canCustomerCancel(item["status"].toString(),item["scheduled_at"]))TextButton(onClick={confirmCancel=true}){Text(stringResource(R.string.cancel))};if(role=="PROVIDER"&&item["status"]=="PENDING"){TextButton(onClick={vm.bookingStatus(item.lng("id"),"REJECTED");close()}){Text(stringResource(R.string.decline))};Button(onClick={vm.bookingStatus(item.lng("id"),"ACCEPTED");close()}){Text(stringResource(R.string.accept))}};if(role=="PROVIDER"&&item["status"]=="ACCEPTED")Button(onClick={vm.bookingStatus(item.lng("id"),"COMPLETED");close()}){Text(stringResource(R.string.complete))};if(role=="CUSTOMER"&&item["status"]=="COMPLETED"&&item["reviewed"]!=true)TextButton(onClick=onReview){Text(stringResource(R.string.review))};TextButton(onClick=close){Text(stringResource(R.string.close))}}}})
     if(confirmCancel)AlertDialog(onDismissRequest={confirmCancel=false},title={Text(stringResource(R.string.cancel_booking))},text={Text(stringResource(R.string.confirm_cancel_booking))},confirmButton={Button(onClick={confirmCancel=false;vm.cancelBooking(item.lng("id"));close()},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.cancel_booking))}},dismissButton={TextButton(onClick={confirmCancel=false}){Text(stringResource(R.string.close))}})
 }
 
@@ -388,26 +791,65 @@ private fun tabIcon(tab: String) = when(tab) {
     }
 }
 
-@Composable private fun Account(s:AppState,vm:AppViewModel){
+@Composable private fun Account(s:AppState,vm:AppViewModel,onBookings:()->Unit,onInbox:()->Unit){
     val user=s.session?.user.orEmpty()
-    var name by remember(user["name"]){mutableStateOf(user["name"]?.toString().orEmpty())}
+    val displayName=user["name"]?.toString().orEmpty()
+    var name by remember(user["name"]){mutableStateOf(displayName)}
     var phone by remember(user["phone"]){mutableStateOf(user["phone"]?.toString().orEmpty())}
+    var editing by remember{mutableStateOf(false)}
+    var showingHelp by remember{mutableStateOf(false)}
     var confirmSignOut by remember{mutableStateOf(false)}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=AppSpacing.sm),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)){
-        Text(stringResource(R.string.account),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
-            ProviderAvatar(null,name,56.dp)
-            Text(name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-            Text(user["email"]?.toString().orEmpty(),color=MaterialTheme.colorScheme.onSurfaceVariant)
-            AssistChip(onClick={},label={Text(roleLabel(user["role"]?.toString().orEmpty()))})
-        }}
-        Text(stringResource(R.string.edit_profile),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=AppSpacing.sm,bottom=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)){
+        Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+            Column(Modifier.fillMaxWidth().padding(AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                ProviderAvatar(null,displayName,88.dp)
+                Text(displayName,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText)
+                AssistChip(onClick={},label={Text(roleLabel(user["role"]?.toString().orEmpty()))})
+                HorizontalDivider(color=AuthOutline.copy(alpha=.3f))
+                ProfileInfoRow(Icons.Outlined.Phone,stringResource(R.string.phone),phone.ifBlank{stringResource(R.string.not_added)})
+                ProfileInfoRow(Icons.Outlined.Email,stringResource(R.string.email),user["email"]?.toString().orEmpty())
+                ProfileInfoRow(Icons.Outlined.AccountCircle,stringResource(R.string.username),user["username"]?.toString()?.let{"@$it"}?:stringResource(R.string.not_added))
+                OutlinedButton(onClick={editing=true},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.edit_profile)) }
+            }
+        }
+        Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+            Column {
+                ProfileMenuRow(Icons.AutoMirrored.Outlined.EventNote,stringResource(R.string.my_bookings_title),onBookings)
+                HorizontalDivider(Modifier.padding(start=58.dp),color=AuthOutline.copy(alpha=.22f))
+                ProfileMenuRow(Icons.Outlined.Email,stringResource(R.string.inbox),onInbox)
+                HorizontalDivider(Modifier.padding(start=58.dp),color=AuthOutline.copy(alpha=.22f))
+                ProfileMenuRow(Icons.Outlined.Settings,stringResource(R.string.account_settings),{editing=true})
+                HorizontalDivider(Modifier.padding(start=58.dp),color=AuthOutline.copy(alpha=.22f))
+                ProfileMenuRow(Icons.Outlined.HelpOutline,stringResource(R.string.help_and_support),{showingHelp=true})
+            }
+        }
+        Button(onClick={confirmSignOut=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.sign_out))}
+    }
+    if(editing) AlertDialog(onDismissRequest={editing=false},title={Text(stringResource(R.string.edit_profile))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
         Field(stringResource(R.string.full_name),name,{name=it})
         Field(stringResource(R.string.phone),phone,{phone=it})
-        Button(onClick={vm.updateAccount(name,phone)},enabled=name.isNotBlank()&&!s.loading,modifier=Modifier.fillMaxWidth()){Text(stringResource(if(s.loading)R.string.saving else R.string.save_changes))}
-        Button(onClick={confirmSignOut=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.sign_out))}
-    }
+        Text(stringResource(R.string.email_cannot_be_changed),style=MaterialTheme.typography.bodySmall,color=AuthMuted)
+    }},confirmButton={Button(onClick={editing=false;vm.updateAccount(name.trim(),phone.trim())},enabled=name.isNotBlank()&&!s.loading){Text(stringResource(if(s.loading)R.string.saving else R.string.save_changes))}},dismissButton={TextButton(onClick={editing=false}){Text(stringResource(R.string.cancel))}})
+    if(showingHelp) AlertDialog(onDismissRequest={showingHelp=false},title={Text(stringResource(R.string.help_and_support))},text={Text(stringResource(R.string.profile_help_detail))},confirmButton={TextButton(onClick={showingHelp=false}){Text(stringResource(R.string.close))}})
     if(confirmSignOut)AlertDialog(onDismissRequest={confirmSignOut=false},title={Text(stringResource(R.string.confirm_sign_out_title))},text={Text(stringResource(R.string.confirm_sign_out_message))},confirmButton={Button(onClick={confirmSignOut=false;vm.logout()}){Text(stringResource(R.string.sign_out))}},dismissButton={TextButton(onClick={confirmSignOut=false}){Text(stringResource(R.string.cancel))}})
+}
+
+@Composable private fun ProfileInfoRow(icon:ImageVector,label:String,value:String){
+    Row(Modifier.fillMaxWidth().padding(vertical=AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Icon(icon,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(22.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
+            Text(label,style=MaterialTheme.typography.labelMedium,color=AuthMuted)
+            Text(value,style=MaterialTheme.typography.bodyLarge,color=AuthText,maxLines=1)
+        }
+    }
+}
+
+@Composable private fun ProfileMenuRow(icon:ImageVector,title:String,onClick:()->Unit){
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=AppSpacing.md,vertical=AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Icon(icon,contentDescription=null,tint=AuthMuted,modifier=Modifier.size(24.dp))
+        Text(title,style=MaterialTheme.typography.titleSmall,color=AuthText,modifier=Modifier.weight(1f))
+        Icon(Icons.Outlined.ChevronRight,contentDescription=null,tint=AuthMuted)
+    }
 }
 
 @Composable private fun AdminOverview(s:AppState){
@@ -512,10 +954,11 @@ private fun Any?.toIntValue()=(this as? Number)?.toInt()?:this?.toString()?.toIn
 @Composable private fun ReviewEditor(save:(Int,String)->Unit,close:()->Unit){var rating by remember{mutableIntStateOf(5)};var comment by remember{mutableStateOf("")};AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.rate_your_booking))},text={Column{Row{(1..5).forEach{FilterChip(selected=rating==it,onClick={rating=it},label={Text(stringResource(R.string.star_rating,it))})}};Field(stringResource(R.string.comment_optional),comment,{comment=it},false)}},confirmButton={Button(onClick={save(rating,comment)}){Text(stringResource(R.string.submit_review))}},dismissButton={TextButton(onClick=close){Text(stringResource(R.string.cancel))}})}
 
 @Suppress("DEPRECATION")
-@Composable private fun Field(label:String,value:String,onValue:(String)->Unit,singleLine:Boolean=true,password:Boolean=false){
+@Composable private fun Field(label:String,value:String,onValue:(String)->Unit,singleLine:Boolean=true,password:Boolean=false,authStyle:Boolean=false){
     var passwordVisible by remember { mutableStateOf(false) }
     OutlinedTextField(value=value,onValueChange=onValue,label={Text(label)},singleLine=singleLine,modifier=Modifier.fillMaxWidth(),
         visualTransformation=if(password&&!passwordVisible)PasswordVisualTransformation() else VisualTransformation.None,
+        colors=if(authStyle)OutlinedTextFieldDefaults.colors(focusedTextColor=AuthText,unfocusedTextColor=AuthText,focusedContainerColor=AuthFieldSurface,unfocusedContainerColor=AuthFieldSurface,focusedBorderColor=AuthCyan,unfocusedBorderColor=AuthOutline.copy(alpha=.7f),focusedLabelColor=AuthCyan,unfocusedLabelColor=AuthMuted,cursorColor=AuthCyan,focusedTrailingIconColor=AuthCyan,unfocusedTrailingIconColor=AuthMuted) else OutlinedTextFieldDefaults.colors(),
         trailingIcon=if(password)({IconButton(onClick={passwordVisible=!passwordVisible}){Icon(if(passwordVisible)Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,contentDescription=stringResource(if(passwordVisible)R.string.hide_password else R.string.show_password))}}) else null)
 }
 private fun canCustomerCancel(status:String,scheduled:Any?):Boolean=when(status){

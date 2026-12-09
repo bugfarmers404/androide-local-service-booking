@@ -13,12 +13,15 @@ data class AppState(
     val session: Session? = null, val initializing:Boolean=true, val loading: Boolean = false, val error: String? = null, val offline:Boolean=false,
     val services: List<Map<String, Any>> = emptyList(), val categories: List<Map<String, Any>> = emptyList(), val adminCategories:List<Map<String,Any>> = emptyList(),
     val bookings: List<Map<String, Any>> = emptyList(), val profile: Map<String, Any> = emptyMap(),
+    val conversations: List<Map<String,Any>> = emptyList(), val activeConversation: Map<String,Any>? = null, val conversationMessages: List<Map<String,Any>> = emptyList(),
     val users: List<Map<String, Any>> = emptyList(), val dashboard: Map<String, Any> = emptyMap(),
     val providerDetail: Map<String,Any> = emptyMap(), val providerReviews: List<Map<String,Any>> = emptyList(),
     val bookingDetail: Map<String,Any> = emptyMap(),
     val search: String = "", val categoryId: Long? = null, val bookingDate: String? = null,
     val servicePage: Int = 0, val hasMoreServices: Boolean = true, val notice: String? = null
 )
+
+private fun Map<String,Any>.longValue(key:String):Long=(this[key] as? Number)?.toLong()?:this[key]?.toString()?.toDoubleOrNull()?.toLong()?:0L
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val client = ApiClient(app)
@@ -92,6 +95,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelBooking(id:Long)=bookingStatus(id,"CANCELLED")
     fun openBooking(id:Long)=act { val s=requireSession(); _state.value=_state.value.copy(bookingDetail=client.service.booking(client.auth(s),id)) }
     fun closeBooking(){_state.value=_state.value.copy(bookingDetail=emptyMap())}
+    fun startConversation(bookingId:Long)=act {
+        val s=requireSession();val auth=client.auth(s);val conversation=client.service.startConversation(auth,bookingId)
+        val messages=client.service.conversationMessages(auth,conversation.longValue("id"));val conversations=client.service.conversations(auth)
+        _state.value=_state.value.copy(activeConversation=conversation,conversationMessages=messages,conversations=conversations,bookingDetail=emptyMap())
+    }
+    fun openConversation(conversation:Map<String,Any>)=act {
+        val s=requireSession();val id=conversation.longValue("id");val messages=client.service.conversationMessages(client.auth(s),id)
+        val conversations=client.service.conversations(client.auth(s))
+        _state.value=_state.value.copy(activeConversation=conversation,conversationMessages=messages,conversations=conversations)
+    }
+    fun closeConversation(){_state.value=_state.value.copy(activeConversation=null,conversationMessages=emptyList())}
+    fun sendMessage(body:String)=act {
+        val s=requireSession();val conversation=_state.value.activeConversation?:return@act;val id=conversation.longValue("id");val auth=client.auth(s)
+        val message=client.service.sendConversationMessage(auth,id,mapOf("body" to body.trim()))
+        val conversations=client.service.conversations(auth)
+        _state.value=_state.value.copy(conversationMessages=_state.value.conversationMessages+message,conversations=conversations,activeConversation=conversations.firstOrNull{it.longValue("id")==id}?:conversation)
+    }
     fun openProvider(id:Long)=act { val s=requireSession(); _state.value=_state.value.copy(providerDetail=client.service.provider(client.auth(s),id)) }
     fun closeProvider(){_state.value=_state.value.copy(providerDetail=emptyMap())}
     fun review(id: Long, rating: Int, comment: String) = act { val s=requireSession(); client.service.review(client.auth(s),id,mapOf("rating" to rating,"comment" to comment)); refreshInside(text(R.string.review_submitted)) }
@@ -136,16 +156,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else->emptyList()
         }
         val remoteBookings=client.service.bookings(auth,date=_state.value.bookingDate)
+        val remoteConversations=if(s.user["role"]=="CUSTOMER"||s.user["role"]=="PROVIDER")client.service.conversations(auth) else emptyList()
         client.saveCachedList(categoriesKey,cats)
         client.saveCachedList(servicesKey,remoteServices)
         client.saveCachedList(bookingsKey,remoteBookings)
         when(s.user["role"].toString()) {
-            "CUSTOMER" -> _state.value = _state.value.copy(categories=cats,services=remoteServices,servicePage=0,hasMoreServices=remoteServices.size==20,bookings=remoteBookings,dashboard=client.service.customerDashboard(auth),notice=notice,offline=false)
+            "CUSTOMER" -> _state.value = _state.value.copy(categories=cats,services=remoteServices,servicePage=0,hasMoreServices=remoteServices.size==20,bookings=remoteBookings,conversations=remoteConversations,dashboard=client.service.customerDashboard(auth),notice=notice,offline=false)
             "PROVIDER" -> {
                 val profile=client.service.profile(auth)
                 val profileId=(profile["id"] as? Number)?.toLong()?:0L
                 val reviews=if(profileId>0)client.service.providerReviews(auth,profileId) else emptyList()
-                _state.value = _state.value.copy(categories=cats,services=remoteServices,servicePage=0,hasMoreServices=remoteServices.size==20,bookings=remoteBookings,profile=profile,providerReviews=reviews,dashboard=client.service.providerDashboard(auth),notice=notice,offline=false)
+                _state.value = _state.value.copy(categories=cats,services=remoteServices,servicePage=0,hasMoreServices=remoteServices.size==20,bookings=remoteBookings,conversations=remoteConversations,profile=profile,providerReviews=reviews,dashboard=client.service.providerDashboard(auth),notice=notice,offline=false)
             }
             "ADMIN" -> _state.value = _state.value.copy(categories=cats,adminCategories=client.service.adminCategories(auth),services=remoteServices,servicePage=0,hasMoreServices=remoteServices.size==20,bookings=remoteBookings,users=client.service.users(auth),dashboard=client.service.dashboard(auth),notice=notice,offline=false)
         }

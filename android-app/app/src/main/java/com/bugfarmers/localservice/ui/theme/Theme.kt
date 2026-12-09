@@ -37,6 +37,6 @@ object AppSpacing {
 }
 
 @Composable
-fun LocalServiceBookingTheme(content:@Composable ()->Unit) {
-    MaterialTheme(colorScheme=if(isSystemInDarkTheme())DarkColors else LightColors,typography=BookingTypography,shapes=BookingShapes,content=content)
+fun LocalServiceBookingTheme(darkTheme:Boolean=isSystemInDarkTheme(),content:@Composable ()->Unit) {
+    MaterialTheme(colorScheme=if(darkTheme)DarkColors else LightColors,typography=BookingTypography,shapes=BookingShapes,content=content)
 }
