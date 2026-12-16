@@ -183,7 +183,10 @@ private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETW
                             "Bookings" -> BookingList(s,vm,{reviewBooking=it},{vm.openBooking(it)},{navController.navigate("explore") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
                             "Inbox" -> InboxScreen(s,vm,{navController.navigate("bookings") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
                             "Account" -> Account(s,vm,{navController.navigate("bookings") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }},{navController.navigate("inbox") { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }})
-                            "My services" -> { ProviderProfile(s,vm); ProviderServices(s,vm,{editing=it;dialog="service"},{dialog="service";editing=null}) }
+                            "My services" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+                                ProviderProfile(s,vm)
+                                ProviderServices(s,vm,{editing=it;dialog="service"},{dialog="service";editing=null})
+                            }
                             "Dashboard" -> if(role=="ADMIN") AdminOverview(s) else if(role=="PROVIDER") ProviderDashboard(s,vm) else Explore(s,vm,{selectedService=it;vm.openProvider(it.lng("provider_id"))})
                             "Users" -> AdminUsers(s,vm,{dialog="user"},{editingUser=it;dialog="user_edit"})
                             "Categories" -> AdminCategories(s,vm,{categoryEdit=it;dialog="category"},{dialog="category";categoryEdit=null})
@@ -742,11 +745,14 @@ private fun chatTime(value:Any?):String {
     if(confirmCancel)AlertDialog(onDismissRequest={confirmCancel=false},title={Text(stringResource(R.string.cancel_booking))},text={Text(stringResource(R.string.confirm_cancel_booking))},confirmButton={Button(onClick={confirmCancel=false;vm.cancelBooking(item.lng("id"));close()},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.cancel_booking))}},dismissButton={TextButton(onClick={confirmCancel=false}){Text(stringResource(R.string.close))}})
 }
 
-@Composable private fun ColumnScope.ProviderServices(s:AppState,vm:AppViewModel,onEdit:(Map<String,Any>)->Unit,onAdd:()->Unit) {
+@Composable private fun ProviderServices(s:AppState,vm:AppViewModel,onEdit:(Map<String,Any>)->Unit,onAdd:()->Unit) {
     var removeTarget by remember{mutableStateOf<Map<String,Any>?>(null)}
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.my_services),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Button(onClick=onAdd){Text(stringResource(R.string.add_service))}}
-    if(s.services.isEmpty()) EmptyState(stringResource(R.string.your_business_starts_here),stringResource(R.string.no_service_empty_detail))
-    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm),contentPadding=PaddingValues(bottom=AppSpacing.md)){items(s.services.filter{it.lng("provider_id")==s.session?.user?.lng("id")}) { item->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(item["title"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.category_and_price,item["category"].toString(),item.money("price")));Row{TextButton(onClick={onEdit(item)}){Text(stringResource(R.string.edit))};TextButton(onClick={removeTarget=item}){Text(stringResource(R.string.remove))}}}}}}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.my_services),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Button(onClick=onAdd){Text(stringResource(R.string.add_service))}}
+        val providerServices=s.services.filter{it.lng("provider_id")==s.session?.user?.lng("id")}
+        if(providerServices.isEmpty()) EmptyState(stringResource(R.string.your_business_starts_here),stringResource(R.string.no_service_empty_detail))
+        providerServices.forEach { item->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(item["title"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.category_and_price,item["category"].toString(),item.money("price")));Row{TextButton(onClick={onEdit(item)}){Text(stringResource(R.string.edit))};TextButton(onClick={removeTarget=item}){Text(stringResource(R.string.remove))}}}}}
+    }
     removeTarget?.let{item->AlertDialog(onDismissRequest={removeTarget=null},title={Text(stringResource(R.string.remove))},text={Text(stringResource(R.string.confirm_remove_service))},confirmButton={Button(onClick={removeTarget=null;vm.providerDelete(item.lng("id"))},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.remove))}},dismissButton={TextButton(onClick={removeTarget=null}){Text(stringResource(R.string.cancel))}})}
 }
 
