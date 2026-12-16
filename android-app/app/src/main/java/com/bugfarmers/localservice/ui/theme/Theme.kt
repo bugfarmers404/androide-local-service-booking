@@ -12,14 +12,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 private val LightColors = lightColorScheme(
-    primary=BrandIndigo,onPrimary=Color.White,primaryContainer=Color(0xFFE0E7FF),
-    secondary=BrandTeal,tertiary=BrandAmber,background=Color(0xFFF8FAFC),surface=Color.White,
-    surfaceVariant=Color(0xFFEEF2F7),outline=Color(0xFFCBD5E1),error=AppError
+    primary=BrandCrimson,onPrimary=Color.White,primaryContainer=Color(0xFFFFDCE4),onPrimaryContainer=Color(0xFF450014),
+    secondary=BrandRose,onSecondary=Color.White,secondaryContainer=Color(0xFFFFE0E7),onSecondaryContainer=Color(0xFF3E0A18),
+    tertiary=BrandBlush,onTertiary=Color(0xFF39000F),background=Color(0xFFFFF8FA),onBackground=Color(0xFF21161A),
+    surface=Color(0xFFFFFBFC),onSurface=Color(0xFF21161A),surfaceVariant=Color(0xFFF6E9ED),onSurfaceVariant=Color(0xFF514047),
+    outline=Color(0xFF88737B),error=AppError
 )
 private val DarkColors = darkColorScheme(
-    primary=BrandIndigoDark,onPrimary=Color(0xFF1E1B4B),primaryContainer=Color(0xFF3730A3),
-    secondary=BrandTealDark,tertiary=Color(0xFFFBBF24),background=Color(0xFF0F172A),surface=Color(0xFF1E293B),
-    surfaceVariant=Color(0xFF273449),outline=Color(0xFF475569),error=Color(0xFFFCA5A5)
+    primary=BrandCrimson,onPrimary=Color.White,primaryContainer=Color(0xFF650019),onPrimaryContainer=Color(0xFFFFDCE4),
+    secondary=BrandRoseLight,onSecondary=Color(0xFF390919),secondaryContainer=Color(0xFF67152D),onSecondaryContainer=Color(0xFFFFD9E1),
+    tertiary=BrandBlush,onTertiary=Color(0xFF39000F),background=Color(0xFF02060E),onBackground=Color(0xFFFFF6F8),
+    surface=Color(0xFF0E0B11),onSurface=Color(0xFFFFF6F8),surfaceVariant=Color(0xFF21141A),onSurfaceVariant=Color(0xFFC5B7BD),
+    outline=Color(0xFF59424C),error=Color(0xFFFFA7B7),errorContainer=Color(0xFF54121F),onErrorContainer=Color(0xFFFFD9DE)
 )
 private val BookingShapes=Shapes(
     extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(20.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)

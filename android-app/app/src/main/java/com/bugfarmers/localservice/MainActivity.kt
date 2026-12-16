@@ -79,9 +79,9 @@ import kotlinx.coroutines.launch
 import com.bugfarmers.localservice.ui.theme.AppSpacing
 import com.bugfarmers.localservice.ui.theme.AuthBackgroundBottom
 import com.bugfarmers.localservice.ui.theme.AuthBackgroundTop
-import com.bugfarmers.localservice.ui.theme.AuthBlue
+import com.bugfarmers.localservice.ui.theme.AuthCrimson
 import com.bugfarmers.localservice.ui.theme.AuthCardSurface
-import com.bugfarmers.localservice.ui.theme.AuthCyan
+import com.bugfarmers.localservice.ui.theme.AuthAccent
 import com.bugfarmers.localservice.ui.theme.AuthError
 import com.bugfarmers.localservice.ui.theme.AuthFieldSurface
 import com.bugfarmers.localservice.ui.theme.AuthMuted
@@ -129,7 +129,7 @@ private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETW
     val requestPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> granted=allowed; denied=!allowed }
     if(!permissionRequired||granted) content() else {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AuthBackgroundTop,AuthBackgroundBottom))).systemBarsPadding().padding(AppSpacing.xl),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Surface(shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan)) { Icon(Icons.Outlined.WorkOutline,contentDescription=null,tint=AuthCyan,modifier=Modifier.padding(AppSpacing.lg).size(44.dp)) }
+            Surface(shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthAccent)) { Icon(Icons.Outlined.WorkOutline,contentDescription=null,tint=AuthAccent,modifier=Modifier.padding(AppSpacing.lg).size(44.dp)) }
             Spacer(Modifier.height(AppSpacing.xl))
             Text(stringResource(R.string.local_network_permission_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(AppSpacing.sm))
@@ -139,7 +139,7 @@ private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETW
                 Text(stringResource(R.string.local_network_permission_denied),style=MaterialTheme.typography.bodyMedium,color=AuthError,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(AppSpacing.xl))
-            Button(onClick={denied=false;requestPermission.launch(LocalNetworkPermission)},modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) { Text(stringResource(R.string.allow_local_network),fontWeight=FontWeight.SemiBold) }
+            Button(onClick={denied=false;requestPermission.launch(LocalNetworkPermission)},modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthCrimson,contentColor=Color.White)) { Text(stringResource(R.string.allow_local_network),fontWeight=FontWeight.SemiBold) }
             if(denied) {
                 TextButton(onClick={context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",context.packageName,null)))}) { Text(stringResource(R.string.open_app_settings),color=AuthText) }
             }
@@ -293,13 +293,13 @@ private fun tabIcon(tab: String) = when(tab) {
                             RegistrationRoleCard(stringResource(R.string.role_provider),role=="PROVIDER",stringResource(R.string.registration_role_provider_hint),Icons.Outlined.WorkOutline,{onRole("PROVIDER")},Modifier.weight(1f))
                         }
                         error?.let { RegistrationError(it) }
-                        Button(onClick=onCreate,enabled=!loading&&canRegister,modifier=Modifier.fillMaxWidth().height(54.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) {
+                        Button(onClick=onCreate,enabled=!loading&&canRegister,modifier=Modifier.fillMaxWidth().height(54.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthCrimson,contentColor=Color.White)) {
                             Text(stringResource(if(loading)R.string.please_wait else R.string.create_account),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                         }
                     }
                 }
-                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan),shadowElevation=8.dp) {
-                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthCyan,modifier=Modifier.size(42.dp))}
+                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthAccent),shadowElevation=8.dp) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthAccent,modifier=Modifier.size(42.dp))}
                 }
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
@@ -325,13 +325,13 @@ private fun tabIcon(tab: String) = when(tab) {
                         Field(stringResource(R.string.email_or_username),email,onEmail,authStyle=true)
                         Field(stringResource(R.string.password),password,onPassword,password=true,authStyle=true)
                         error?.let { RegistrationError(it) }
-                        Button(onClick=onLogin,enabled=!loading&&email.isNotBlank()&&password.isNotEmpty(),modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthBlue,contentColor=Color.White)) {
+                        Button(onClick=onLogin,enabled=!loading&&email.isNotBlank()&&password.isNotEmpty(),modifier=Modifier.fillMaxWidth().height(56.dp),shape=MaterialTheme.shapes.medium,colors=ButtonDefaults.buttonColors(containerColor=AuthCrimson,contentColor=Color.White)) {
                             Text(stringResource(if(loading)R.string.please_wait else R.string.sign_in),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                         }
                     }
                 }
-                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthCyan),shadowElevation=8.dp) {
-                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthCyan,modifier=Modifier.size(42.dp))}
+                Surface(Modifier.align(Alignment.TopCenter).size(88.dp),shape=CircleShape,color=AuthCardSurface,border=BorderStroke(2.dp,AuthAccent),shadowElevation=8.dp) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.WorkOutline,contentDescription=stringResource(R.string.registration_icon_description),tint=AuthAccent,modifier=Modifier.size(42.dp))}
                 }
             }
             Spacer(Modifier.height(AppSpacing.md))
@@ -341,9 +341,9 @@ private fun tabIcon(tab: String) = when(tab) {
 }
 
 @Composable private fun RegistrationRoleCard(title:String,selected:Boolean,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,onClick:()->Unit,modifier:Modifier=Modifier) {
-    Surface(onClick=onClick,modifier=modifier.heightIn(min=78.dp),shape=MaterialTheme.shapes.medium,color=if(selected)AuthCyan.copy(alpha=.16f) else AuthFieldSurface,border=BorderStroke(1.dp,if(selected)AuthCyan else AuthOutline.copy(alpha=.5f))) {
+    Surface(onClick=onClick,modifier=modifier.heightIn(min=78.dp),shape=MaterialTheme.shapes.medium,color=if(selected)AuthAccent.copy(alpha=.16f) else AuthFieldSurface,border=BorderStroke(1.dp,if(selected)AuthAccent else AuthOutline.copy(alpha=.5f))) {
         Row(Modifier.fillMaxWidth().padding(AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
-            Icon(icon,contentDescription=null,tint=if(selected)AuthCyan else AuthMuted,modifier=Modifier.size(24.dp))
+            Icon(icon,contentDescription=null,tint=if(selected)AuthAccent else AuthMuted,modifier=Modifier.size(24.dp))
             Column { Text(title,color=AuthText,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold);Text(subtitle,color=AuthMuted,style=MaterialTheme.typography.labelSmall) }
         }
     }
@@ -355,7 +355,7 @@ private fun tabIcon(tab: String) = when(tab) {
 
 @Composable private fun PasswordRule(label:String, satisfied:Boolean,darkStyle:Boolean=false) {
     Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if(satisfied)R.string.check_password_rule else R.string.unmet_password_rule), color=if(satisfied)AuthCyan else if(darkStyle)AuthError else MaterialTheme.colorScheme.error, fontWeight=FontWeight.Bold)
+        Text(stringResource(if(satisfied)R.string.check_password_rule else R.string.unmet_password_rule), color=if(satisfied)AuthAccent else if(darkStyle)AuthError else MaterialTheme.colorScheme.error, fontWeight=FontWeight.Bold)
         Text(label, color=if(darkStyle)AuthMuted else MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
     }
 }
@@ -578,7 +578,7 @@ private fun tabIcon(tab: String) = when(tab) {
             HorizontalDivider(color=AuthOutline.copy(alpha=.22f))
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
                 Surface(Modifier.size(44.dp),shape=MaterialTheme.shapes.small,color=AuthFieldSurface) {
-                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Category,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(23.dp))}
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Category,contentDescription=null,tint=AuthAccent,modifier=Modifier.size(23.dp))}
                 }
                 ProviderAvatar(booking["provider_photo_url"]?.toString(),providerName,42.dp)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
@@ -588,7 +588,7 @@ private fun tabIcon(tab: String) = when(tab) {
                 Text(stringResource(R.string.price_total_value,booking.money("total_price")),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
-                Icon(Icons.AutoMirrored.Outlined.EventNote,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Outlined.EventNote,contentDescription=null,tint=AuthAccent,modifier=Modifier.size(18.dp))
                 Text(formatDateTime(booking["scheduled_at"]),style=MaterialTheme.typography.bodyMedium,color=AuthText)
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
@@ -644,7 +644,7 @@ private fun tabIcon(tab: String) = when(tab) {
         if(conversations.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
-                    Surface(Modifier.size(72.dp),shape=CircleShape,color=AuthFieldSurface) { Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Email,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(34.dp))} }
+                    Surface(Modifier.size(72.dp),shape=CircleShape,color=AuthFieldSurface) { Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.Email,contentDescription=null,tint=AuthAccent,modifier=Modifier.size(34.dp))} }
                     Text(stringResource(if(s.conversations.isEmpty())R.string.no_conversations_title else R.string.no_conversations_found),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=AuthText)
                     Text(stringResource(if(s.conversations.isEmpty())R.string.no_conversations_detail else R.string.conversations_not_found_detail),style=MaterialTheme.typography.bodyMedium,color=AuthMuted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     if(s.conversations.isEmpty())OutlinedButton(onClick=onBookings){Text(stringResource(R.string.go_to_bookings))}
@@ -675,9 +675,9 @@ private fun tabIcon(tab: String) = when(tab) {
                     Text(chatTime(conversation["last_message_at"]),style=MaterialTheme.typography.labelMedium,color=AuthMuted,maxLines=1)
                 }
                 Text(preview,style=MaterialTheme.typography.bodyMedium,color=AuthMuted,maxLines=1)
-                Text(conversation["service"]?.toString().orEmpty(),style=MaterialTheme.typography.labelSmall,color=AuthCyan,maxLines=1)
+                Text(conversation["service"]?.toString().orEmpty(),style=MaterialTheme.typography.labelSmall,color=AuthAccent,maxLines=1)
             }
-            if(unread>0) Surface(Modifier.size(11.dp),shape=CircleShape,color=AuthCyan){}
+            if(unread>0) Surface(Modifier.size(11.dp),shape=CircleShape,color=AuthAccent){}
         }
     }
 }
@@ -842,7 +842,7 @@ private fun chatTime(value:Any?):String {
 
 @Composable private fun ProfileInfoRow(icon:ImageVector,label:String,value:String){
     Row(Modifier.fillMaxWidth().padding(vertical=AppSpacing.xs),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
-        Icon(icon,contentDescription=null,tint=AuthCyan,modifier=Modifier.size(22.dp))
+        Icon(icon,contentDescription=null,tint=AuthAccent,modifier=Modifier.size(22.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
             Text(label,style=MaterialTheme.typography.labelMedium,color=AuthMuted)
             Text(value,style=MaterialTheme.typography.bodyLarge,color=AuthText,maxLines=1)
@@ -964,7 +964,7 @@ private fun Any?.toIntValue()=(this as? Number)?.toInt()?:this?.toString()?.toIn
     var passwordVisible by remember { mutableStateOf(false) }
     OutlinedTextField(value=value,onValueChange=onValue,label={Text(label)},singleLine=singleLine,modifier=Modifier.fillMaxWidth(),
         visualTransformation=if(password&&!passwordVisible)PasswordVisualTransformation() else VisualTransformation.None,
-        colors=if(authStyle)OutlinedTextFieldDefaults.colors(focusedTextColor=AuthText,unfocusedTextColor=AuthText,focusedContainerColor=AuthFieldSurface,unfocusedContainerColor=AuthFieldSurface,focusedBorderColor=AuthCyan,unfocusedBorderColor=AuthOutline.copy(alpha=.7f),focusedLabelColor=AuthCyan,unfocusedLabelColor=AuthMuted,cursorColor=AuthCyan,focusedTrailingIconColor=AuthCyan,unfocusedTrailingIconColor=AuthMuted) else OutlinedTextFieldDefaults.colors(),
+        colors=if(authStyle)OutlinedTextFieldDefaults.colors(focusedTextColor=AuthText,unfocusedTextColor=AuthText,focusedContainerColor=AuthFieldSurface,unfocusedContainerColor=AuthFieldSurface,focusedBorderColor=AuthAccent,unfocusedBorderColor=AuthOutline.copy(alpha=.7f),focusedLabelColor=AuthAccent,unfocusedLabelColor=AuthMuted,cursorColor=AuthAccent,focusedTrailingIconColor=AuthAccent,unfocusedTrailingIconColor=AuthMuted) else OutlinedTextFieldDefaults.colors(),
         trailingIcon=if(password)({IconButton(onClick={passwordVisible=!passwordVisible}){Icon(if(passwordVisible)Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,contentDescription=stringResource(if(passwordVisible)R.string.hide_password else R.string.show_password))}}) else null)
 }
 private fun canCustomerCancel(status:String,scheduled:Any?):Boolean=when(status){
