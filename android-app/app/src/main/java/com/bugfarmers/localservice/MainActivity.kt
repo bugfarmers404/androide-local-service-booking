@@ -84,6 +84,8 @@ import com.bugfarmers.localservice.ui.theme.AuthCardSurface
 import com.bugfarmers.localservice.ui.theme.AuthAccent
 import com.bugfarmers.localservice.ui.theme.AuthError
 import com.bugfarmers.localservice.ui.theme.AuthFieldSurface
+import com.bugfarmers.localservice.ui.theme.GlassBorder
+import com.bugfarmers.localservice.ui.theme.GlassSurface
 import com.bugfarmers.localservice.ui.theme.AuthMuted
 import com.bugfarmers.localservice.ui.theme.AuthOutline
 import com.bugfarmers.localservice.ui.theme.AuthText
@@ -170,9 +172,12 @@ private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETW
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route ?: startTab.routeKey()
-    Scaffold(containerColor=MaterialTheme.colorScheme.background,topBar={ if(!(role in setOf("CUSTOMER","PROVIDER")&&currentRoute in setOf("explore","bookings","inbox","account"))) TopAppBar(title={ Column { Text(stringResource(R.string.local_service_booking),fontWeight=FontWeight.Bold); Text(stringResource(R.string.signed_in_as,s.session!!.user["name"].toString(),roleLabel(role)),style=MaterialTheme.typography.labelMedium) } }, actions={ IconButton(onClick={vm.refresh()}) { Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh)) } }) },
-        bottomBar={ NavigationBar { tabs.forEach { tab -> val route=tab.routeKey(); NavigationBarItem(selected=currentRoute==route,onClick={navController.navigate(route) { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }},icon={Icon(tabIcon(tab),contentDescription=stringResource(tabLabel(tab)))},label={Text(stringResource(tabLabel(tab)))}) } } }) { padding ->
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).padding(horizontal=AppSpacing.screen)) {
+    Scaffold(containerColor=Color.Transparent,topBar={ if(!(role in setOf("CUSTOMER","PROVIDER")&&currentRoute in setOf("explore","bookings","inbox","account"))) TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=Color(0xD90B0910)),title={ Column { Text(stringResource(R.string.local_service_booking),fontWeight=FontWeight.Bold); Text(stringResource(R.string.signed_in_as,s.session!!.user["name"].toString(),roleLabel(role)),style=MaterialTheme.typography.labelMedium) } }, actions={ IconButton(onClick={vm.refresh()}) { Icon(Icons.Outlined.Refresh,contentDescription=stringResource(R.string.refresh)) } }) },
+        bottomBar={ NavigationBar(containerColor=Color(0xE609080E),tonalElevation=0.dp) { tabs.forEach { tab -> val route=tab.routeKey(); NavigationBarItem(selected=currentRoute==route,onClick={navController.navigate(route) { popUpTo(navController.graph.findStartDestination().id) { saveState=true }; launchSingleTop=true; restoreState=true }},icon={Icon(tabIcon(tab),contentDescription=stringResource(tabLabel(tab)))},label={Text(stringResource(tabLabel(tab)))},colors=NavigationBarItemDefaults.colors(selectedIconColor=AuthAccent,selectedTextColor=AuthAccent,indicatorColor=AuthCrimson.copy(alpha=.2f),unselectedIconColor=AuthMuted,unselectedTextColor=AuthMuted)) } } }) { padding ->
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF140910),MaterialTheme.colorScheme.background,MaterialTheme.colorScheme.background)))) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x=78.dp,y=(-96).dp).size(280.dp).background(Brush.radialGradient(listOf(AuthCrimson.copy(alpha=.24f),Color.Transparent)),CircleShape))
+            Box(Modifier.align(Alignment.BottomStart).offset(x=(-104).dp,y=84.dp).size(260.dp).background(Brush.radialGradient(listOf(AuthAccent.copy(alpha=.12f),Color.Transparent)),CircleShape))
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=AppSpacing.screen)) {
             if(s.offline) OfflineBanner()
             s.error?.let { ErrorCard(it) }; s.notice?.let { Text(it,color=MaterialTheme.colorScheme.secondary,modifier=Modifier.padding(AppSpacing.xs)) }
             NavHost(navController=navController,startDestination=startTab.routeKey(),modifier=Modifier.weight(1f)) {
@@ -193,6 +198,7 @@ private const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETW
                         }
                     }
                 } }
+            }
             }
         }
     }
@@ -271,7 +277,7 @@ private fun tabIcon(tab: String) = when(tab) {
         Box(Modifier.align(Alignment.BottomStart).padding(start=14.dp,bottom=42.dp).size(164.dp).background(Color.White.copy(alpha=.025f),CircleShape))
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.md)) {
             Box(Modifier.fillMaxWidth()) {
-                Card(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+                GlassCard(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm),horizontalAlignment=Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(35.dp))
                         Text(stringResource(R.string.registration_heading),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
@@ -316,7 +322,7 @@ private fun tabIcon(tab: String) = when(tab) {
         Box(Modifier.align(Alignment.BottomStart).padding(start=10.dp,bottom=60.dp).size(155.dp).background(Color.White.copy(alpha=.025f),CircleShape))
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=AppSpacing.lg),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Box(Modifier.fillMaxWidth()) {
-                Card(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+                GlassCard(Modifier.fillMaxWidth().padding(top=42.dp),shape=MaterialTheme.shapes.extraLarge,elevation=CardDefaults.cardElevation(defaultElevation=10.dp),border=BorderStroke(1.dp,AuthOutline.copy(alpha=.75f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal=AppSpacing.lg,vertical=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(34.dp))
                         Text(stringResource(R.string.login_heading),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=AuthText,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
@@ -398,7 +404,7 @@ private fun tabIcon(tab: String) = when(tab) {
             s.services.isEmpty() -> Box(Modifier.weight(1f),contentAlignment=Alignment.Center){EmptyState(stringResource(R.string.no_services_found),stringResource(R.string.try_another_search_or_category),stringResource(R.string.clear_filters)){query="";vm.search("",null)}}
             else -> PullToRefreshBox(modifier=Modifier.weight(1f),isRefreshing=s.loading,onRefresh=vm::refresh) {
                 LazyColumn(state=listState,contentPadding=PaddingValues(bottom=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
-                    items(s.services){ item -> Card(onClick={onSelect(item)},modifier=Modifier.fillMaxWidth()) {
+                    items(s.services){ item -> GlassCard(onClick={onSelect(item)},modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
                                 ProviderAvatar(item["photo_url"]?.toString(),item["provider"].toString(),48.dp)
@@ -485,7 +491,7 @@ private fun tabIcon(tab: String) = when(tab) {
     LazyRow(contentPadding=PaddingValues(horizontal=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf("All","PENDING","ACCEPTED","COMPLETED","CANCELLED","REJECTED")){ f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(if(f=="All")stringResource(R.string.all) else statusLabel(f))}) } }
     val items=s.bookings.filter{filter=="All"||it["status"]==filter}
     if(items.isEmpty()) EmptyState(stringResource(R.string.no_bookings_yet),stringResource(R.string.provider_booking_empty))
-    LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) { items(items){ b-> Card(onClick={onOpen(b.lng("id"))},modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) { items(items){ b-> GlassCard(onClick={onOpen(b.lng("id"))},modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(b["service"].toString(),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
         Text(stringResource(if(role=="PROVIDER")R.string.customer_name else R.string.provider_name,if(role=="PROVIDER")b["customer"].toString() else b["provider"].toString()))
         Text(formatDateTime(b["scheduled_at"])); Text(b["address"].toString()); Text(stringResource(R.string.price_total_value,b.money("total_price"))); StatusBadge(b["status"].toString())
@@ -566,7 +572,7 @@ private fun tabIcon(tab: String) = when(tab) {
     val status=booking["status"]?.toString().orEmpty()
     val providerName=booking["provider"]?.toString()?.takeIf{it.isNotBlank()}?:stringResource(R.string.service_provider)
     val canCancel=canCustomerCancel(status,booking["scheduled_at"])
-    Card(onClick={onOpen(booking.lng("id"))},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.38f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+    GlassCard(onClick={onOpen(booking.lng("id"))},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.38f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
         Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)) {
@@ -666,7 +672,7 @@ private fun tabIcon(tab: String) = when(tab) {
     val preview=conversation["last_message"]?.toString()?.ifBlank { null }
         ?: stringResource(R.string.start_conversation_about,conversation["service"]?.toString().orEmpty())
     val unread=(conversation["unread_count"] as? Number)?.toInt()?:0
-    Card(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.35f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+    GlassCard(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.35f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
         Row(Modifier.fillMaxWidth().padding(AppSpacing.md),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.md)) {
             ProviderAvatar(conversation["other_photo_url"]?.toString(),name,58.dp)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)) {
@@ -751,7 +757,7 @@ private fun chatTime(value:Any?):String {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.my_services),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Button(onClick=onAdd){Text(stringResource(R.string.add_service))}}
         val providerServices=s.services.filter{it.lng("provider_id")==s.session?.user?.lng("id")}
         if(providerServices.isEmpty()) EmptyState(stringResource(R.string.your_business_starts_here),stringResource(R.string.no_service_empty_detail))
-        providerServices.forEach { item->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(item["title"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.category_and_price,item["category"].toString(),item.money("price")));Row{TextButton(onClick={onEdit(item)}){Text(stringResource(R.string.edit))};TextButton(onClick={removeTarget=item}){Text(stringResource(R.string.remove))}}}}}
+        providerServices.forEach { item->GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(item["title"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.category_and_price,item["category"].toString(),item.money("price")));Row{TextButton(onClick={onEdit(item)}){Text(stringResource(R.string.edit))};TextButton(onClick={removeTarget=item}){Text(stringResource(R.string.remove))}}}}}
     }
     removeTarget?.let{item->AlertDialog(onDismissRequest={removeTarget=null},title={Text(stringResource(R.string.remove))},text={Text(stringResource(R.string.confirm_remove_service))},confirmButton={Button(onClick={removeTarget=null;vm.providerDelete(item.lng("id"))},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.remove))}},dismissButton={TextButton(onClick={removeTarget=null}){Text(stringResource(R.string.cancel))}})}
 }
@@ -785,10 +791,10 @@ private fun chatTime(value:Any?):String {
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs),contentPadding=PaddingValues(bottom=AppSpacing.md)){
             item{Text(stringResource(R.string.upcoming_bookings),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
             if(upcoming.isEmpty())item{EmptyState(stringResource(R.string.no_upcoming_bookings),stringResource(R.string.no_upcoming_bookings_detail))}
-            items(upcoming.filterIsInstance<Map<String,Any>>()){b->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(b["service"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.customer_and_datetime,b["customer"].toString(),formatDateTime(b["scheduled_at"])));StatusBadge(b["status"].toString())}}}
+            items(upcoming.filterIsInstance<Map<String,Any>>()){b->GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md)){Text(b["service"].toString(),fontWeight=FontWeight.Bold);Text(stringResource(R.string.customer_and_datetime,b["customer"].toString(),formatDateTime(b["scheduled_at"])));StatusBadge(b["status"].toString())}}}
             item{Text(stringResource(R.string.profile_reviews),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.md))}
             if(s.providerReviews.isEmpty())item{Text(stringResource(R.string.no_reviews_yet),color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=AppSpacing.sm))}
-            items(s.providerReviews){review->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)){
+            items(s.providerReviews){review->GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)){
                 Text(stringResource(R.string.review_rating_and_customer,review["rating"]?:"",review["customer"]?:""),fontWeight=FontWeight.SemiBold)
                 review["comment"]?.toString()?.takeIf{it.isNotBlank()}?.let{Text(it)}
                 review["created_at"]?.let{Text(formatDateTime(it),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
@@ -806,7 +812,7 @@ private fun chatTime(value:Any?):String {
     var showingHelp by remember{mutableStateOf(false)}
     var confirmSignOut by remember{mutableStateOf(false)}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=AppSpacing.sm,bottom=AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)){
-        Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+        GlassCard(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
             Column(Modifier.fillMaxWidth().padding(AppSpacing.md),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)) {
                 ProviderAvatar(null,displayName,88.dp)
                 Text(displayName,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=AuthText)
@@ -818,7 +824,7 @@ private fun chatTime(value:Any?):String {
                 OutlinedButton(onClick={editing=true},modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.edit_profile)) }
             }
         }
-        Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
+        GlassCard(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,border=BorderStroke(1.dp,AuthOutline.copy(alpha=.4f)),colors=CardDefaults.cardColors(containerColor=AuthCardSurface)) {
             Column {
                 ProfileMenuRow(Icons.AutoMirrored.Outlined.EventNote,stringResource(R.string.my_bookings_title),onBookings)
                 HorizontalDivider(Modifier.padding(start=58.dp),color=AuthOutline.copy(alpha=.22f))
@@ -869,13 +875,13 @@ private fun chatTime(value:Any?):String {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){Metric(stringResource(R.string.users),d["users"],Modifier.weight(1f));Metric(stringResource(R.string.providers),d["providers"],Modifier.weight(1f))}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){Metric(stringResource(R.string.customers),d["customers"],Modifier.weight(1f));Metric(stringResource(R.string.bookings),d["bookings"],Modifier.weight(1f))}
         Text(stringResource(R.string.reports),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.xs))
-        Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
+        GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
             Text(stringResource(R.string.bookings_by_category),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
             val max=categories.maxOfOrNull{it["bookings"].toIntValue()}?:0
             if(categories.isEmpty())Text(stringResource(R.string.no_report_data),color=MaterialTheme.colorScheme.onSurfaceVariant)
             categories.forEach{ReportBar(it["name"].toString(),it["bookings"].toIntValue(),max,MaterialTheme.colorScheme.primary)}
         }}
-        Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
+        GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
             Text(stringResource(R.string.bookings_by_status),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
             val max=statuses.maxOfOrNull{it["count"].toIntValue()}?:0
             if(statuses.isEmpty())Text(stringResource(R.string.no_report_data),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -883,10 +889,10 @@ private fun chatTime(value:Any?):String {
         }}
         Text(stringResource(R.string.top_rated_providers),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.xs))
         if(top.isEmpty())Text(stringResource(R.string.no_report_data),color=MaterialTheme.colorScheme.onSurfaceVariant)
-        top.forEach{provider->Card(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md),horizontalArrangement=Arrangement.SpaceBetween){Text(provider["name"].toString(),fontWeight=FontWeight.SemiBold);Text(stringResource(R.string.rating_and_reviews,provider["rating"].toString(),provider["reviews"].toString()))}}}
+        top.forEach{provider->GlassCard(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md),horizontalArrangement=Arrangement.SpaceBetween){Text(provider["name"].toString(),fontWeight=FontWeight.SemiBold);Text(stringResource(R.string.rating_and_reviews,provider["rating"].toString(),provider["reviews"].toString()))}}}
         Text(stringResource(R.string.recent_bookings),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=AppSpacing.xs))
         if(recent.isEmpty())Text(stringResource(R.string.no_recent_bookings),color=MaterialTheme.colorScheme.onSurfaceVariant)
-        recent.forEach{booking->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)){Text(booking["service"].toString(),fontWeight=FontWeight.SemiBold);Text(stringResource(R.string.customer_and_datetime,booking["customer"].toString(),formatDateTime(booking["scheduled_at"])));StatusBadge(booking["status"].toString())}}}
+        recent.forEach{booking->GlassCard(Modifier.fillMaxWidth()){Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.xxs)){Text(booking["service"].toString(),fontWeight=FontWeight.SemiBold);Text(stringResource(R.string.customer_and_datetime,booking["customer"].toString(),formatDateTime(booking["scheduled_at"])));StatusBadge(booking["status"].toString())}}}
     }
 }
 
@@ -898,7 +904,7 @@ private fun chatTime(value:Any?):String {
     }
 }
 private fun Any?.toIntValue()=(this as? Number)?.toInt()?:this?.toString()?.toIntOrNull()?:0
-@Composable private fun Metric(label:String,value:Any?,modifier:Modifier=Modifier) { Card(modifier){Column(Modifier.padding(14.dp)){Text(value?.toString()?:"0",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary);Text(label,style=MaterialTheme.typography.labelMedium)}} }
+@Composable private fun Metric(label:String,value:Any?,modifier:Modifier=Modifier) { GlassCard(modifier){Column(Modifier.padding(14.dp)){Text(value?.toString()?:"0",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary);Text(label,style=MaterialTheme.typography.labelMedium)}} }
 @Composable private fun ColumnScope.AdminUsers(s:AppState,vm:AppViewModel,onAdd:()->Unit,onEdit:(Map<String,Any>)->Unit){
     var search by remember{mutableStateOf("")};var role by remember{mutableStateOf("ALL")}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.user_accounts),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Button(onClick=onAdd){Text(stringResource(R.string.add))}}
@@ -908,7 +914,7 @@ private fun Any?.toIntValue()=(this as? Number)?.toInt()?:this?.toString()?.toIn
     }
     val visible=s.users.filter{u->(role=="ALL"||u["role"]==role)&&(search.isBlank()||listOf("name","email","username").any{u[it]?.toString()?.contains(search,true)==true})}
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs),contentPadding=PaddingValues(bottom=AppSpacing.md)){
-        items(visible){u->Card(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
+        items(visible){u->GlassCard(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
             Column(Modifier.weight(1f)){Text(u["name"].toString(),fontWeight=FontWeight.Bold);Text(u["email"].toString(),style=MaterialTheme.typography.bodySmall);Text(stringResource(R.string.signed_in_as,u["username"].toString(),roleLabel(u["role"].toString())),style=MaterialTheme.typography.labelMedium);Text(stringResource(if(u["active"]==true)R.string.active else R.string.inactive),style=MaterialTheme.typography.labelSmall,color=if(u["active"]==true)MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)}
             TextButton(onClick={onEdit(u)}){Text(stringResource(R.string.edit))}
             TextButton(onClick={vm.toggleUser(u.lng("id"),u["active"]==true)}){Text(stringResource(if(u["active"]==true)R.string.deactivate else R.string.activate))}
@@ -920,7 +926,7 @@ private fun Any?.toIntValue()=(this as? Number)?.toInt()?:this?.toString()?.toIn
     var removeTarget by remember{mutableStateOf<Map<String,Any>?>(null)}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.service_categories),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Button(onClick=onAdd){Text(stringResource(R.string.add))}}
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
-        items(s.adminCategories){c->Card(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
+        items(s.adminCategories){c->GlassCard(Modifier.fillMaxWidth()){Row(Modifier.padding(AppSpacing.md).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
             Column(Modifier.weight(1f)){Text(c["name"].toString(),fontWeight=FontWeight.Bold);Text(c["description"].toString(),color=MaterialTheme.colorScheme.onSurfaceVariant);Text(stringResource(if(c["active"]==true)R.string.active else R.string.inactive),style=MaterialTheme.typography.labelSmall)}
             Switch(checked=c["active"]==true,onCheckedChange={vm.updateCategory(c.lng("id"),c["name"].toString(),c["description"].toString(),c["icon_key"]?.toString()?:"handyman",it)})
             TextButton(onClick={onEdit(c)}){Text(stringResource(R.string.edit))}
@@ -972,7 +978,19 @@ private fun canCustomerCancel(status:String,scheduled:Any?):Boolean=when(status)
     "ACCEPTED"->runCatching{OffsetDateTime.parse(scheduled.toString()).isAfter(OffsetDateTime.now().plusHours(24))}.getOrDefault(false)
     else->false
 }
-@Composable private fun ErrorCard(message:String){Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.errorContainer),modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)){Text(message,Modifier.padding(10.dp),color=MaterialTheme.colorScheme.onErrorContainer)} }
+@Composable private fun GlassCard(
+    modifier:Modifier=Modifier,
+    shape:androidx.compose.ui.graphics.Shape=MaterialTheme.shapes.medium,
+    elevation:CardElevation=CardDefaults.cardElevation(defaultElevation=4.dp),
+    border:BorderStroke?=BorderStroke(1.dp,GlassBorder),
+    colors:CardColors=CardDefaults.cardColors(containerColor=GlassSurface),
+    onClick:(()->Unit)?=null,
+    content:@Composable ColumnScope.()->Unit
+) {
+    if(onClick==null) Card(modifier=modifier,shape=shape,colors=colors,elevation=elevation,border=border,content=content)
+    else Card(onClick=onClick,modifier=modifier,shape=shape,colors=colors,elevation=elevation,border=border,content=content)
+}
+@Composable private fun ErrorCard(message:String){GlassCard(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.errorContainer),modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)){Text(message,Modifier.padding(10.dp),color=MaterialTheme.colorScheme.onErrorContainer)} }
 @Composable private fun EmptyState(title:String,detail:String,actionLabel:String?=null,onAction:(()->Unit)?=null){
     Column(Modifier.fillMaxWidth().padding(vertical=AppSpacing.xxl),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AppSpacing.xs)){
         Text(title,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
@@ -982,7 +1000,7 @@ private fun canCustomerCancel(status:String,scheduled:Any?):Boolean=when(status)
 }
 
 @Composable private fun LoadingPlaceholder(){
-    Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
+    GlassCard(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
         Column(Modifier.padding(AppSpacing.md),verticalArrangement=Arrangement.spacedBy(AppSpacing.sm)){
             Surface(Modifier.fillMaxWidth(.62f).height(AppSpacing.md),shape=CircleShape,color=MaterialTheme.colorScheme.outline.copy(alpha=.24f)){}
             Surface(Modifier.fillMaxWidth().height(AppSpacing.sm),shape=CircleShape,color=MaterialTheme.colorScheme.outline.copy(alpha=.18f)){}
@@ -1008,7 +1026,7 @@ private fun canCustomerCancel(status:String,scheduled:Any?):Boolean=when(status)
     }
     Surface(color=colors.first,contentColor=colors.second,shape=CircleShape){Text(statusLabel(status),Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold)}
 }
-@Composable private fun OfflineBanner(){Card(Modifier.fillMaxWidth().padding(vertical=AppSpacing.xxs),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.tertiaryContainer)){Text(stringResource(R.string.offline_banner),Modifier.padding(horizontal=AppSpacing.md,vertical=AppSpacing.xs),color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.labelLarge)}}
+@Composable private fun OfflineBanner(){GlassCard(Modifier.fillMaxWidth().padding(vertical=AppSpacing.xxs),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.tertiaryContainer)){Text(stringResource(R.string.offline_banner),Modifier.padding(horizontal=AppSpacing.md,vertical=AppSpacing.xs),color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.labelLarge)}}
 private fun Map<String,Any>.lng(key:String):Long=(this[key] as? Number)?.toLong()?:this[key]?.toString()?.toDoubleOrNull()?.toLong()?:0L
 private fun Map<String,Any>.dec(key:String):Double=(this[key] as? Number)?.toDouble()?:this[key]?.toString()?.toDoubleOrNull()?:0.0
 private fun Map<String,Any>.money(key:String):String="%.2f".format(dec(key))

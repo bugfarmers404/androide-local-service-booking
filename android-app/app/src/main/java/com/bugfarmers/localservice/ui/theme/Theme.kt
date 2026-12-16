@@ -22,7 +22,7 @@ private val DarkColors = darkColorScheme(
     primary=BrandCrimson,onPrimary=Color.White,primaryContainer=Color(0xFF650019),onPrimaryContainer=Color(0xFFFFDCE4),
     secondary=BrandRoseLight,onSecondary=Color(0xFF390919),secondaryContainer=Color(0xFF67152D),onSecondaryContainer=Color(0xFFFFD9E1),
     tertiary=BrandBlush,onTertiary=Color(0xFF39000F),background=Color(0xFF02060E),onBackground=Color(0xFFFFF6F8),
-    surface=Color(0xFF0E0B11),onSurface=Color(0xFFFFF6F8),surfaceVariant=Color(0xFF21141A),onSurfaceVariant=Color(0xFFC5B7BD),
+    surface=GlassSurface,onSurface=Color(0xFFFFF6F8),surfaceVariant=Color(0xC821141A),onSurfaceVariant=Color(0xFFC5B7BD),
     outline=Color(0xFF59424C),error=Color(0xFFFFA7B7),errorContainer=Color(0xFF54121F),onErrorContainer=Color(0xFFFFD9DE)
 )
 private val BookingShapes=Shapes(
